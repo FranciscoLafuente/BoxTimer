@@ -68,9 +68,9 @@ Las dependencias solo apuntan **hacia dentro**. No es una convención: lo hace c
 2. `domain/plan.ts`: escribe `compileBoxing` y añádelo a `COMPILERS` (el compilador de TypeScript
    te obliga: `Compilers` exige una entrada por tipo).
 3. `domain/validation.ts`: añade sus campos a `FIELD_RULES` (también obligatorio por tipos).
-4. `domain/presets.ts`: su entrada en `DEFAULTS` (obligatorio) y, si quieres, plantillas.
+4. `domain/presets.ts`: su entrada en `DEFAULTS` (obligatorio).
 5. `ui/views/editor-fields.ts`: sus campos (un test falla si no coinciden con `FIELD_RULES`).
-6. `i18n/es.ts` y `en.ts`: `kind.boxing`, `kind.boxing.desc` y las etiquetas nuevas
+6. `i18n/es.ts` y `en.ts`: `kind.boxing`, `summary.boxing` y las etiquetas nuevas
    (un test falla si falta una clave en algún idioma); `ui/format.ts`: su resumen.
 
 ### Añadir un idioma

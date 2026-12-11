@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS } from '../../src/application/settings';
-import { PRESETS } from '../../src/domain/presets';
+import { PRESETS } from '../helpers/presets';
 import type { SavedTimer } from '../../src/domain/types';
 import {
   LocalStorageSettingsRepository,

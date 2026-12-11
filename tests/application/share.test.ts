@@ -5,7 +5,7 @@ import {
   decodeShare,
   encodeShare,
 } from '../../src/application/share';
-import { PRESETS } from '../../src/domain/presets';
+import { PRESETS } from '../helpers/presets';
 import { bytesToBase64Url, jsonToPayload as toPayload } from '../helpers/base64';
 
 const draft = { name: 'Año Ñ 💪', config: PRESETS[0]!.config };

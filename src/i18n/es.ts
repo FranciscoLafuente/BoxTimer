@@ -2,7 +2,6 @@
 export const es = {
   'home.title': 'BoxTimer',
   'home.new': 'Nuevo temporizador',
-  'home.presets': 'Plantillas',
   'home.saved': 'Mis temporizadores',
   'home.empty': 'Aún no tienes temporizadores guardados.',
   'home.settings': 'Ajustes',
@@ -14,21 +13,7 @@ export const es = {
   'kind.amrap': 'AMRAP',
   'kind.fortime': 'For Time',
   'kind.countdown': 'Cuenta atrás',
-  'kind.intervals.desc': 'Trabajo y descanso por rondas y series (Tabata, HIIT)',
-  'kind.emom.desc': 'Cada minuto en el minuto',
-  'kind.amrap.desc': 'Máximas rondas posibles en un tiempo',
-  'kind.fortime.desc': 'Cronómetro con límite opcional y vueltas',
-  'kind.countdown.desc': 'Cuenta atrás simple (descansos)',
-
-  'preset.tabata': 'Tabata 20/10 × 8',
-  'preset.hiit4020': 'HIIT 40/20 × 10',
-  'preset.emom10': 'EMOM 10 min',
-  'preset.emom20': 'EMOM 20 min',
-  'preset.amrap12': 'AMRAP 12 min',
-  'preset.amrap20': 'AMRAP 20 min',
-  'preset.fortime15': 'For Time (límite 15 min)',
-  'preset.stopwatch': 'Cronómetro',
-  'preset.rest60': 'Descanso 1:00',
+  'kind.stopwatch': 'Cronómetro',
 
   'field.prepareSec': 'Preparación',
   'field.workSec': 'Trabajo',
@@ -48,6 +33,7 @@ export const es = {
   'summary.fortime': 'Límite {cap}',
   'summary.fortimeOpen': 'Sin límite',
   'summary.countdown': 'Cuenta atrás {duration}',
+  'summary.stopwatch': 'Cronómetro sin límite',
   'summary.total': 'Total {time}',
 
   'editor.new': 'Nuevo temporizador',
@@ -111,8 +97,6 @@ export const es = {
   'run.done': '¡Terminado!',
   'run.finalTime': 'Tiempo final',
   'run.again': 'Repetir',
-  'run.screenOn': 'Pantalla siempre encendida',
-  'run.screenOff': 'La pantalla puede apagarse',
   'run.screenUnsupported':
     'Tu navegador no puede mantener la pantalla encendida. Desactiva el bloqueo automático en los ajustes del móvil.',
   'run.screenDenied':

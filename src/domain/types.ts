@@ -4,7 +4,7 @@
  * compilado trabaja en milisegundos.
  */
 
-export type TimerKind = 'intervals' | 'emom' | 'amrap' | 'fortime' | 'countdown';
+export type TimerKind = 'intervals' | 'emom' | 'amrap' | 'fortime' | 'countdown' | 'stopwatch';
 
 export const TIMER_KINDS: readonly TimerKind[] = [
   'intervals',
@@ -12,6 +12,7 @@ export const TIMER_KINDS: readonly TimerKind[] = [
   'amrap',
   'fortime',
   'countdown',
+  'stopwatch',
 ];
 
 export interface IntervalsConfig {
@@ -50,8 +51,13 @@ export interface CountdownConfig {
   readonly durationSec: number;
 }
 
+/** Cronómetro libre: cuenta hacia arriba sin límite ni parámetros. */
+export interface StopwatchConfig {
+  readonly kind: 'stopwatch';
+}
+
 export type TimerConfig =
-  IntervalsConfig | EmomConfig | AmrapConfig | ForTimeConfig | CountdownConfig;
+  IntervalsConfig | EmomConfig | AmrapConfig | ForTimeConfig | CountdownConfig | StopwatchConfig;
 
 export type ConfigOf<K extends TimerKind> = Extract<TimerConfig, { kind: K }>;
 

@@ -6,7 +6,7 @@ import {
   TimerLibrary,
 } from '../../src/application/library';
 import type { TimerRepository } from '../../src/application/ports';
-import { PRESETS } from '../../src/domain/presets';
+import { PRESETS } from '../helpers/presets';
 import type { SavedTimer } from '../../src/domain/types';
 import { FakeClock } from '../helpers/fakes';
 

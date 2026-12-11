@@ -54,7 +54,7 @@ describe('parseRoute', () => {
     ['#/ajustes', { name: 'settings' }],
     ['#/ejecutar', { name: 'run' }],
     ['#/nuevo/amrap', { name: 'new', kind: 'amrap' }],
-    ['#/plantilla/tabata', { name: 'preset', id: 'tabata' }],
+    ['#/nuevo/stopwatch', { name: 'new', kind: 'stopwatch' }],
     ['#/editar/abc-123', { name: 'edit', id: 'abc-123' }],
     ['#/importar/abc_DEF-123', { name: 'import', payload: 'abc_DEF-123' }],
   ])('%j -> %j', (hash, expected) => {
@@ -63,6 +63,7 @@ describe('parseRoute', () => {
 
   it.each([
     '#/nuevo/hack',
+    '#/plantilla/tabata',
     '#/nuevo/constructor',
     '#/editar/../../etc',
     '#/editar/a b',
@@ -78,7 +79,6 @@ describe('parseRoute', () => {
 
   it('las rutas generadas por la app se interpretan igual', () => {
     expect(parseRoute(routeHash.newTimer('emom'))).toEqual({ name: 'new', kind: 'emom' });
-    expect(parseRoute(routeHash.preset('rest60'))).toEqual({ name: 'preset', id: 'rest60' });
     expect(parseRoute(routeHash.edit('id-1'))).toEqual({ name: 'edit', id: 'id-1' });
     expect(parseRoute(routeHash.home)).toEqual({ name: 'home' });
   });

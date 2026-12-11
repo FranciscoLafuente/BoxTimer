@@ -84,6 +84,13 @@ describe('compilePlan - otros tipos', () => {
     expect(plan.phases[0]?.durationMs).toBeNull();
   });
 
+  it('stopwatch: una sola fase hacia arriba y sin duración', () => {
+    const plan = compilePlan({ kind: 'stopwatch' });
+    expect(plan.phases).toHaveLength(1);
+    expect(plan.phases[0]).toMatchObject({ kind: 'timer', direction: 'up', durationMs: null });
+    expect(plan.totalMs).toBeNull();
+  });
+
   it('countdown: una fase', () => {
     expect(compilePlan({ kind: 'countdown', durationSec: 90 }).totalMs).toBe(90_000);
   });

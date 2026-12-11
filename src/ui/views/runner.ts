@@ -10,7 +10,7 @@ import { routeHash } from '../routes';
 import { clockSize, lapEntries, mainBlockStart, metaText, phaseProgress } from './runner-model';
 
 const EXIT_CONFIRM_MS = 3000;
-const VISIBLE_LAPS = 5;
+const VISIBLE_LAPS = 3;
 
 class RunnerView {
   readonly element: HTMLElement;
@@ -31,7 +31,6 @@ class RunnerView {
   private readonly progress = h('div', { class: 'progress__bar' });
   private readonly marks = h('div', { class: 'runner__marks' });
   private readonly controls = h('div', { class: 'runner__controls' });
-  private readonly screenNote = h('p', { class: 'runner__screen' });
   private readonly screenWarning = h('p', {
     class: 'runner__warning',
     attrs: { role: 'alert', hidden: true },
@@ -47,7 +46,7 @@ class RunnerView {
     this.kind = draft.config.kind;
     this.plan = compilePlan(draft.config);
     this.session = ctx.createSession(this.plan);
-    this.element = this.buildLayout(draft.name);
+    this.element = this.buildLayout();
     this.cleanups.push(
       this.session.subscribe((snapshot) => {
         this.render(snapshot);
@@ -82,20 +81,20 @@ class RunnerView {
     });
   }
 
-  private buildLayout(name: string): HTMLElement {
+  private buildLayout(): HTMLElement {
     return h(
       'section',
       { class: 'runner' },
-      h('p', { class: 'runner__name' }, name),
-      this.screenNote,
-      this.screenWarning,
-      this.phaseLabel,
-      this.clock,
-      this.meta,
-      h('div', { class: 'progress', attrs: { 'aria-hidden': true } }, this.progress),
-      this.sub,
-      this.marks,
-      this.controls,
+      h(
+        'div',
+        { class: 'runner__display' },
+        this.phaseLabel,
+        this.clock,
+        this.meta,
+        h('div', { class: 'progress', attrs: { 'aria-hidden': true } }, this.progress),
+        this.sub,
+      ),
+      h('div', { class: 'runner__panel' }, this.screenWarning, this.marks, this.controls),
     );
   }
 
@@ -130,7 +129,7 @@ class RunnerView {
   private renderClock({ status, state }: SessionSnapshot): void {
     let text: string;
     if (status === 'finished') {
-      const origin = this.kind === 'fortime' ? mainBlockStart(this.plan) : 0;
+      const origin = this.usesLaps() ? mainBlockStart(this.plan) : 0;
       text = formatClock(state.totalElapsedMs - origin);
     } else {
       text = formatClock(state.displayMs, state.phase.direction === 'down' ? 'ceil' : 'floor');
@@ -150,13 +149,18 @@ class RunnerView {
     return this.t('run.remaining', { time: formatClock(state.totalRemainingMs, 'ceil') });
   }
 
+  /** For Time y cronómetro registran vueltas; AMRAP cuenta rondas. */
+  private usesLaps(): boolean {
+    return this.kind === 'fortime' || this.kind === 'stopwatch';
+  }
+
   private renderMarks({ marks, status }: SessionSnapshot): void {
     if (this.kind === 'amrap') {
       replaceChildren(
         this.marks,
         h('p', { class: 'runner__rounds' }, this.t('run.rounds', { count: marks.length })),
       );
-    } else if (this.kind === 'fortime') {
+    } else if (this.usesLaps()) {
       const entries = lapEntries(
         marks,
         mainBlockStart(this.plan),
@@ -249,11 +253,11 @@ class RunnerView {
   }
 
   private markButton(disabled: boolean): HTMLElement | null {
-    const labels = { amrap: 'run.markRound', fortime: 'run.markLap' } as const;
-    if (this.kind !== 'amrap' && this.kind !== 'fortime') {
+    if (this.kind !== 'amrap' && !this.usesLaps()) {
       return null;
     }
-    const button = this.button(this.t(labels[this.kind]), 'button--accent button--huge', () => {
+    const label = this.kind === 'amrap' ? 'run.markRound' : 'run.markLap';
+    const button = this.button(this.t(label), 'button--accent button--huge', () => {
       this.session.addMark();
     });
     button.disabled = disabled;
@@ -294,7 +298,6 @@ class RunnerView {
     const warning = warnings[status];
     this.screenWarning.hidden = warning === undefined;
     setText(this.screenWarning, warning === undefined ? '' : this.t(warning));
-    setText(this.screenNote, status === 'active' ? `● ${this.t('run.screenOn')}` : '');
   }
 }
 

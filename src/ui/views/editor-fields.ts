@@ -38,6 +38,7 @@ export const EDITOR_FIELDS: Record<TimerKind, readonly FieldSpec[]> = {
   amrap: [duration('prepareSec', 'field.prepareSec'), duration('durationSec', 'field.durationSec')],
   fortime: [duration('prepareSec', 'field.prepareSec'), duration('capSec', 'field.capSec')],
   countdown: [duration('durationSec', 'field.durationSec')],
+  stopwatch: [],
 };
 
 export function ruleFor(kind: TimerKind, key: string): { min: number; max: number } {

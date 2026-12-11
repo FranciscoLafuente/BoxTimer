@@ -60,6 +60,7 @@ export const FIELD_RULES: FieldRules = {
   amrap: { prepareSec: PREPARE, durationSec: range(1, 5999) },
   fortime: { prepareSec: PREPARE, capSec: LONG_SECONDS },
   countdown: { durationSec: range(1, 5999) },
+  stopwatch: {},
 };
 
 const fail = (...issues: ValidationIssue[]): Result<never> => ({ ok: false, issues });

@@ -45,12 +45,14 @@ function toPayload(value: unknown): string {
   return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 }
 
-test('flujo completo: plantilla, validación, ejecución, pausa y salida', async ({ page }) => {
+test('flujo completo: tipo, validación, ejecución, pausa y salida', async ({ page }) => {
   const problems = watchConsole(page);
   await stubWakeLock(page, 'granted');
   await page.goto('/');
-  await page.getByRole('button', { name: 'Tabata 20/10 × 8' }).click();
-  await expect(page.getByText('Duración total: 4:00')).toBeVisible();
+  await expect(page.locator('.pill')).toHaveCount(6);
+  await expect(page.getByText('Plantillas')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Intervalos', exact: true }).click();
+  await expect(page.getByText('Duración total: 3:40')).toBeVisible();
 
   await page.locator('#field-rounds').fill('0');
   await expect(page.getByRole('button', { name: 'Empezar' })).toBeDisabled();
@@ -62,7 +64,10 @@ test('flujo completo: plantilla, validación, ejecución, pausa y salida', async
   await page.getByRole('button', { name: 'Empezar' }).click();
   await expect(page.locator('.runner')).toHaveAttribute('data-phase', 'prepare');
   await expect(page.locator('.runner__clock')).toHaveText(/0:0[6-9]/);
-  await expect(page.locator('.runner__screen')).toContainText('Pantalla siempre encendida');
+  // Sin etiquetas superfluas durante el entrenamiento: ni título ni «pantalla encendida».
+  await expect(page.locator('.runner__name')).toHaveCount(0);
+  await expect(page.locator('.runner__screen')).toHaveCount(0);
+  await expect(page.locator('.runner__warning')).toBeHidden();
 
   await page.getByRole('button', { name: 'Pausa' }).click();
   const frozen = await page.locator('.runner__clock').textContent();
@@ -84,11 +89,10 @@ test('avisa en pantalla si no se puede mantener la pantalla encendida', async ({
   for (const mode of ['denied', 'unsupported'] as const) {
     await stubWakeLock(page, mode);
     await page.goto('/');
-    await page.getByRole('button', { name: 'Descanso 1:00' }).click();
+    await page.getByRole('button', { name: 'Cuenta atrás' }).click();
     await page.getByRole('button', { name: 'Empezar' }).click();
     await page.getByRole('button', { name: 'Empezar' }).click();
     await expect(page.locator('.runner__warning')).toBeVisible();
-    await expect(page.locator('.runner__screen')).toHaveText('');
   }
 });
 
@@ -101,16 +105,17 @@ test('guarda un temporizador y sobrevive a recargar la página', async ({ page }
   await expect(page.locator('.card')).toContainText('AMRAP');
 });
 
-test('AMRAP cuenta rondas y For Time registra vueltas y termina', async ({ page }) => {
-  await page.goto('/#/plantilla/amrap12');
+test('AMRAP cuenta rondas y el cronómetro registra vueltas y termina', async ({ page }) => {
+  await page.goto('/#/nuevo/amrap');
   await page.getByRole('button', { name: 'Empezar' }).click();
   await page.getByRole('button', { name: 'Empezar' }).click();
   // Durante la preparación todavía no se pueden contar rondas.
   await expect(page.getByRole('button', { name: '+1 ronda' })).toBeDisabled();
   await expect(page.locator('.runner__rounds')).toHaveText('Rondas: 0');
 
-  await page.goto('/#/plantilla/stopwatch');
-  await page.getByRole('button', { name: 'Empezar' }).click();
+  // El cronómetro no tiene parámetros: la pastilla abre directamente la pantalla de ejecución.
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Cronómetro' }).click();
   await page.getByRole('button', { name: 'Empezar' }).click();
   await page.waitForTimeout(1100);
   await page.getByRole('button', { name: 'Vuelta' }).click();
@@ -118,6 +123,79 @@ test('AMRAP cuenta rondas y For Time registra vueltas y termina', async ({ page 
   await page.getByRole('button', { name: 'Terminar' }).click();
   await expect(page.locator('.runner__phase')).toHaveText('¡Terminado!');
 });
+
+const VIEWPORTS = [
+  { name: 'vertical pequeño', width: 360, height: 640 },
+  { name: 'vertical', width: 390, height: 844 },
+  { name: 'horizontal', width: 844, height: 390 },
+  { name: 'horizontal pequeño', width: 667, height: 375 },
+  { name: 'horizontal Android', width: 915, height: 412 },
+];
+
+/** Nada se sale de la pantalla ni obliga a hacer scroll (página, ejecución, reloj y botones). */
+async function expectFitsScreen(page: Page, context: string): Promise<void> {
+  const overflow = await page.evaluate(() => {
+    const root = document.documentElement;
+    const outside = (selector: string): number => {
+      const element = document.querySelector(selector);
+      if (element === null) {
+        return 0;
+      }
+      const box = element.getBoundingClientRect();
+      return Math.max(
+        box.bottom - window.innerHeight,
+        box.right - window.innerWidth,
+        -box.top,
+        -box.left,
+        0,
+      );
+    };
+    return {
+      pageX: root.scrollWidth - root.clientWidth,
+      pageY: root.scrollHeight - root.clientHeight,
+      runner: (document.querySelector('.runner')?.scrollHeight ?? 0) - window.innerHeight,
+      clock: outside('.runner__clock'),
+      controls: outside('.runner__controls'),
+    };
+  });
+  expect(overflow.pageX, `${context}: scroll horizontal`).toBeLessThanOrEqual(0);
+  expect(overflow.pageY, `${context}: scroll vertical`).toBeLessThanOrEqual(0);
+  expect(overflow.runner, `${context}: contenido más alto que la pantalla`).toBeLessThanOrEqual(0);
+  expect(overflow.clock, `${context}: reloj fuera de pantalla`).toBeLessThanOrEqual(1);
+  expect(overflow.controls, `${context}: botones fuera de pantalla`).toBeLessThanOrEqual(1);
+}
+
+async function openRunner(page: Page, pill: string): Promise<void> {
+  await page.goto('/');
+  await page.getByRole('button', { name: pill, exact: true }).click();
+  if (pill !== 'Cronómetro') {
+    await page.getByRole('button', { name: 'Empezar' }).click();
+  }
+  await page.locator('.runner').waitFor();
+}
+
+for (const viewport of VIEWPORTS) {
+  test(`la ejecución cabe sin scroll en ${viewport.name} (${viewport.width}×${viewport.height})`, async ({
+    page,
+  }) => {
+    await stubWakeLock(page, 'denied'); // el aviso es el caso con más contenido
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    for (const pill of ['Intervalos', 'EMOM', 'AMRAP', 'For Time', 'Cuenta atrás', 'Cronómetro']) {
+      await openRunner(page, pill);
+      await expectFitsScreen(page, `${pill} listo`);
+      await page.getByRole('button', { name: 'Empezar' }).click();
+      await expectFitsScreen(page, `${pill} en marcha`);
+      if (pill === 'For Time' || pill === 'Cronómetro') {
+        for (let lap = 0; lap < 6; lap += 1) {
+          await page.getByRole('button', { name: 'Vuelta' }).click();
+        }
+        await expectFitsScreen(page, `${pill} con vueltas`);
+        await page.getByRole('button', { name: 'Terminar' }).click();
+        await expectFitsScreen(page, `${pill} terminado`);
+      }
+    }
+  });
+}
 
 test('un enlace compartido se muestra como texto y solo se guarda tras confirmar', async ({
   page,

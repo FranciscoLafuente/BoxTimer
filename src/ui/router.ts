@@ -14,7 +14,6 @@ async function createView(ctx: AppContext, route: Route): Promise<View | null> {
     case 'settings':
       return createSettingsView(ctx);
     case 'new':
-    case 'preset':
     case 'edit':
       return createEditorView(ctx, route);
     case 'run':

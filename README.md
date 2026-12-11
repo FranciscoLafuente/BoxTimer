@@ -14,8 +14,9 @@ alojamiento y mantenimiento es 0 €.
 | **AMRAP**        | Máximas rondas posibles en un tiempo, con contador de rondas                                        |
 | **For Time**     | Cronómetro con límite opcional y registro de vueltas                                                |
 | **Cuenta atrás** | Descansos y tiempos simples                                                                         |
+| **Cronómetro**   | Cuenta hacia arriba sin límite, con registro de vueltas; sin parámetros                             |
 
-- 9 plantillas listas (Tabata, HIIT 40/20, EMOM 10/20, AMRAP 12/20, For Time, cronómetro, descanso 1:00).
+- Pantalla de inicio con una pastilla de color por tipo; el **Cronómetro** arranca directamente, sin configurar nada.
 - Guardar temporizadores propios y **compartirlos por enlace** con los compañeros (la configuración
   viaja en el fragmento `#` de la URL: nunca se envía a ningún servidor y se pide confirmación al abrirla).
 - Pitidos de cuenta atrás, avisos de cambio de fase, **voz** y **vibración** (esta última no existe en iPhone).

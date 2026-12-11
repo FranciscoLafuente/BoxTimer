@@ -4,7 +4,6 @@ import type { Messages } from './es';
 export const en: Messages = {
   'home.title': 'BoxTimer',
   'home.new': 'New timer',
-  'home.presets': 'Templates',
   'home.saved': 'My timers',
   'home.empty': 'You have no saved timers yet.',
   'home.settings': 'Settings',
@@ -16,21 +15,7 @@ export const en: Messages = {
   'kind.amrap': 'AMRAP',
   'kind.fortime': 'For Time',
   'kind.countdown': 'Countdown',
-  'kind.intervals.desc': 'Work and rest by rounds and sets (Tabata, HIIT)',
-  'kind.emom.desc': 'Every minute on the minute',
-  'kind.amrap.desc': 'As many rounds as possible in a set time',
-  'kind.fortime.desc': 'Stopwatch with optional cap and laps',
-  'kind.countdown.desc': 'Simple countdown (rest periods)',
-
-  'preset.tabata': 'Tabata 20/10 × 8',
-  'preset.hiit4020': 'HIIT 40/20 × 10',
-  'preset.emom10': 'EMOM 10 min',
-  'preset.emom20': 'EMOM 20 min',
-  'preset.amrap12': 'AMRAP 12 min',
-  'preset.amrap20': 'AMRAP 20 min',
-  'preset.fortime15': 'For Time (15 min cap)',
-  'preset.stopwatch': 'Stopwatch',
-  'preset.rest60': 'Rest 1:00',
+  'kind.stopwatch': 'Stopwatch',
 
   'field.prepareSec': 'Get ready',
   'field.workSec': 'Work',
@@ -50,6 +35,7 @@ export const en: Messages = {
   'summary.fortime': 'Cap {cap}',
   'summary.fortimeOpen': 'No cap',
   'summary.countdown': 'Countdown {duration}',
+  'summary.stopwatch': 'Stopwatch, no cap',
   'summary.total': 'Total {time}',
 
   'editor.new': 'New timer',
@@ -113,8 +99,6 @@ export const en: Messages = {
   'run.done': 'Done!',
   'run.finalTime': 'Final time',
   'run.again': 'Repeat',
-  'run.screenOn': 'Screen stays on',
-  'run.screenOff': 'The screen may turn off',
   'run.screenUnsupported':
     'Your browser cannot keep the screen on. Disable auto-lock in your phone settings.',
   'run.screenDenied':

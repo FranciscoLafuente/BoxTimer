@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PRESETS, defaultConfig } from '../../src/domain/presets';
+import { defaultConfig } from '../../src/domain/presets';
+import { PRESETS } from '../helpers/presets';
 import { TIMER_KINDS } from '../../src/domain/types';
 import {
   FIELD_RULES,

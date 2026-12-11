@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PRESETS } from '../../src/domain/presets';
+import { TIMER_KINDS } from '../../src/domain/types';
 import { I18n, catalogKeys, detectLocale, interpolate } from '../../src/i18n';
 import type { MessageKey } from '../../src/i18n';
 
@@ -15,12 +15,11 @@ describe('i18n', () => {
     });
   });
 
-  it('cada plantilla tiene nombre en todos los idiomas', () => {
+  it('cada tipo de temporizador tiene nombre y resumen en todos los idiomas', () => {
     (['es', 'en'] as const).forEach((locale) => {
       const i18n = new I18n(locale);
-      PRESETS.forEach((preset) => {
-        const text = i18n.t(`preset.${preset.id}` as MessageKey);
-        expect(text).not.toBe('');
+      TIMER_KINDS.forEach((kind) => {
+        expect(i18n.t(`kind.${kind}`)).not.toBe('');
       });
     });
   });

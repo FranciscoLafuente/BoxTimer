@@ -26,6 +26,8 @@ export function describeConfig(config: TimerConfig, t: Translate): string {
         : t('summary.fortimeOpen');
     case 'countdown':
       return t('summary.countdown', { duration: formatSeconds(config.durationSec) });
+    case 'stopwatch':
+      return t('summary.stopwatch');
   }
 }
 

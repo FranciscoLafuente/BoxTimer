@@ -1,6 +1,6 @@
 import { InvalidTimerError, LibraryFullError } from '../../application/library';
 import { compilePlan } from '../../domain/plan';
-import { defaultConfig, findPreset } from '../../domain/presets';
+import { defaultConfig } from '../../domain/presets';
 import { formatClock } from '../../domain/time';
 import type { TimerConfig, TimerKind } from '../../domain/types';
 import { MAX_NAME_LENGTH, parseTimerDraft } from '../../domain/validation';
@@ -16,7 +16,7 @@ import type { Route } from '../routes';
 import { EDITOR_FIELDS, ruleFor } from './editor-fields';
 import type { FieldSpec } from './editor-fields';
 
-export type EditorRoute = Extract<Route, { name: 'new' | 'preset' | 'edit' }>;
+export type EditorRoute = Extract<Route, { name: 'new' | 'edit' }>;
 
 interface InitialState {
   readonly name: string;
@@ -29,12 +29,6 @@ async function loadInitial(ctx: AppContext, route: EditorRoute): Promise<Initial
   switch (route.name) {
     case 'new':
       return { name: t(`kind.${route.kind}`), config: defaultConfig(route.kind), id: undefined };
-    case 'preset': {
-      const preset = findPreset(route.id);
-      return preset === undefined
-        ? null
-        : { name: t(`preset.${preset.id}` as MessageKey), config: preset.config, id: undefined };
-    }
     case 'edit': {
       const saved = await ctx.library.get(route.id);
       return saved === undefined ? null : { name: saved.name, config: saved.config, id: saved.id };

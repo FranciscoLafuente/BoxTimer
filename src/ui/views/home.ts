@@ -1,11 +1,12 @@
-import { PRESETS } from '../../domain/presets';
-import type { SavedTimer } from '../../domain/types';
+import { defaultConfig } from '../../domain/presets';
+import type { SavedTimer, TimerKind } from '../../domain/types';
 import { TIMER_KINDS } from '../../domain/types';
 import type { MessageKey, Translate } from '../../i18n';
 import type { AppContext, View } from '../context';
 import { h, replaceChildren, setText } from '../dom';
 import { describeConfig, totalDuration } from '../format';
 import { routeHash } from '../routes';
+import { EDITOR_FIELDS } from './editor-fields';
 
 const DELETE_CONFIRM_MS = 3000;
 
@@ -43,15 +44,19 @@ class HomeView {
     const settings = h(
       'button',
       {
-        class: 'button button--ghost',
-        attrs: { type: 'button', 'aria-label': this.t('home.settings') },
+        class: 'button button--ghost button--icon',
+        attrs: {
+          type: 'button',
+          'aria-label': this.t('home.settings'),
+          title: this.t('home.settings'),
+        },
         on: {
           click: () => {
             this.ctx.navigate(routeHash.settings);
           },
         },
       },
-      `⚙ ${this.t('home.settings')}`,
+      h('span', { attrs: { 'aria-hidden': true } }, '⚙'),
     );
     return h(
       'section',
@@ -63,17 +68,16 @@ class HomeView {
         settings,
       ),
       this.banner,
-      this.section('home.new', this.kindButtons()),
-      this.section('home.presets', this.presetButtons()),
+      this.section('home.new', this.kindButtons(), 'section section--center'),
       this.section('home.saved', this.savedList),
       this.status,
     );
   }
 
-  private section(titleKey: MessageKey, content: HTMLElement): HTMLElement {
+  private section(titleKey: MessageKey, content: HTMLElement, className = 'section'): HTMLElement {
     return h(
       'section',
-      { class: 'section' },
+      { class: className },
       h('h2', { class: 'section__title' }, this.t(titleKey)),
       content,
     );
@@ -84,38 +88,28 @@ class HomeView {
       h(
         'button',
         {
-          class: 'tile',
+          class: `pill pill--${kind}`,
           attrs: { type: 'button' },
           on: {
             click: () => {
-              this.ctx.navigate(routeHash.newTimer(kind));
+              this.openKind(kind);
             },
           },
         },
-        h('span', { class: 'tile__title' }, this.t(`kind.${kind}`)),
-        h('span', { class: 'tile__desc' }, this.t(`kind.${kind}.desc`)),
+        this.t(`kind.${kind}`),
       ),
     );
-    return h('div', { class: 'tile-grid' }, ...buttons);
+    return h('div', { class: 'pill-list' }, ...buttons);
   }
 
-  private presetButtons(): HTMLElement {
-    const buttons = PRESETS.map((preset) =>
-      h(
-        'button',
-        {
-          class: 'chip',
-          attrs: { type: 'button' },
-          on: {
-            click: () => {
-              this.ctx.navigate(routeHash.preset(preset.id));
-            },
-          },
-        },
-        this.t(`preset.${preset.id}` as MessageKey),
-      ),
-    );
-    return h('div', { class: 'chip-row' }, ...buttons);
+  /** Los tipos sin parámetros (cronómetro) arrancan directamente; el resto abre su editor. */
+  private openKind(kind: TimerKind): void {
+    if (EDITOR_FIELDS[kind].length === 0) {
+      this.ctx.pendingRun = { name: this.t(`kind.${kind}`), config: defaultConfig(kind) };
+      this.ctx.navigate(routeHash.run);
+      return;
+    }
+    this.ctx.navigate(routeHash.newTimer(kind));
   }
 
   private timerCard(timer: SavedTimer): HTMLElement {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { encodeShare } from '../../src/application/share';
-import { PRESETS } from '../../src/domain/presets';
+import { PRESETS } from '../helpers/presets';
 import type { TimerDraft } from '../../src/domain/types';
 import { createEditorView } from '../../src/ui/views/editor';
 import { createHomeView } from '../../src/ui/views/home';
@@ -33,11 +33,40 @@ beforeEach(() => {
 });
 
 describe('vista de inicio', () => {
-  it('muestra tipos, plantillas y estado vacío', async () => {
+  it('muestra una pastilla por tipo, sin plantillas ni descripciones, y el estado vacío', async () => {
     const view = await createHomeView(env.ctx);
-    expect(view.element.querySelectorAll('.tile')).toHaveLength(5);
-    expect(view.element.querySelectorAll('.chip')).toHaveLength(PRESETS.length);
+    const pills = [...view.element.querySelectorAll('.pill')];
+    expect(pills.map((pill) => pill.textContent)).toEqual([
+      'Intervalos',
+      'EMOM',
+      'AMRAP',
+      'For Time',
+      'Cuenta atrás',
+      'Cronómetro',
+    ]);
+    expect(new Set(pills.map((pill) => pill.className)).size).toBe(pills.length);
+    expect(view.element.querySelector('.tile__desc, .chip')).toBeNull();
+    expect(view.element.textContent).not.toContain('Plantillas');
     expect(view.element.textContent).toContain('Aún no tienes temporizadores guardados');
+  });
+
+  it('el botón de ajustes es solo un engranaje accesible', async () => {
+    const view = await createHomeView(env.ctx);
+    const settings = view.element.querySelector<HTMLButtonElement>('button[aria-label="Ajustes"]')!;
+    expect(settings.textContent).toBe('⚙');
+    settings.click();
+    expect(env.navigations.at(-1)).toBe('#/ajustes');
+  });
+
+  it('una pastilla con parámetros abre su editor y el cronómetro arranca directamente', async () => {
+    const view = await createHomeView(env.ctx);
+    button(view.element, 'EMOM').click();
+    expect(env.navigations.at(-1)).toBe('#/nuevo/emom');
+    expect(env.ctx.pendingRun).toBeNull();
+
+    button(view.element, 'Cronómetro').click();
+    expect(env.navigations.at(-1)).toBe('#/ejecutar');
+    expect(env.ctx.pendingRun).toEqual({ name: 'Cronómetro', config: { kind: 'stopwatch' } });
   });
 
   it('lista, inicia, edita y borra (en dos pasos) un temporizador guardado', async () => {
@@ -73,17 +102,17 @@ describe('vista de inicio', () => {
 });
 
 describe('vista del editor', () => {
-  it('abre una plantilla, valida en vivo y arranca el entrenamiento', async () => {
-    const view = (await createEditorView(env.ctx, { name: 'preset', id: 'tabata' }))!;
+  it('abre un tipo nuevo, valida en vivo y arranca el entrenamiento', async () => {
+    const view = (await createEditorView(env.ctx, { name: 'new', kind: 'intervals' }))!;
     const rounds = view.element.querySelector<HTMLInputElement>('#field-rounds')!;
-    expect(view.element.textContent).toContain('Duración total: 4:00');
+    expect(view.element.textContent).toContain('Duración total: 3:40');
 
     type(rounds, '0');
     expect(button(view.element, 'Empezar').disabled).toBe(true);
     expect(view.element.textContent).toContain('Debe estar entre 1 y 99');
 
     type(rounds, '2');
-    expect(view.element.textContent).toContain('Duración total: 1:00');
+    expect(view.element.textContent).toContain('Duración total: 1:25');
     button(view.element, 'Empezar').click();
     expect(env.ctx.pendingRun?.config).toMatchObject({ kind: 'intervals', rounds: 2 });
     expect(env.navigations.at(-1)).toBe('#/ejecutar');
@@ -114,9 +143,8 @@ describe('vista del editor', () => {
     expect(sets.value).toBe('99');
   });
 
-  it('devuelve null si el temporizador o la plantilla no existen', async () => {
+  it('devuelve null si el temporizador no existe', async () => {
     expect(await createEditorView(env.ctx, { name: 'edit', id: 'no-existe' })).toBeNull();
-    expect(await createEditorView(env.ctx, { name: 'preset', id: 'no-existe' })).toBeNull();
   });
 });
 
@@ -185,9 +213,9 @@ describe('vista de ejecución', () => {
     env.clock.advance(2_000);
     env.scheduler.run();
     expect(element.querySelector('.runner__clock')?.textContent).toBe('0:03');
-    expect(element.querySelector('.runner__screen')?.textContent).toContain(
-      'Pantalla siempre encendida',
-    );
+    expect(element.querySelector('.runner__screen')).toBeNull();
+    expect(element.querySelector('.runner__name')).toBeNull();
+    expect(element.querySelector<HTMLElement>('.runner__warning')?.hidden).toBe(true);
     env.clock.advance(3_000);
     env.scheduler.run();
     expect(element.querySelector('.runner__phase')?.textContent).toBe('¡Terminado!');
@@ -220,6 +248,17 @@ describe('vista de ejecución', () => {
     button(forTime, 'Terminar').click();
     expect(forTime.querySelector('.runner__clock')?.textContent).toBe('1:05');
     expect(forTime.querySelector('.runner__phase')?.textContent).toBe('¡Terminado!');
+  });
+
+  it('el cronómetro cuenta hacia arriba sin límite y registra vueltas', () => {
+    const element = start({ name: 'Cronómetro', config: { kind: 'stopwatch' } });
+    expect(element.querySelector('.runner__clock')?.textContent).toBe('0:00');
+    button(element, 'Empezar').click();
+    env.clock.advance(30_000);
+    env.scheduler.run();
+    expect(element.querySelector('.runner__clock')?.textContent).toBe('0:30');
+    button(element, 'Vuelta').click();
+    expect(element.querySelector('.runner__lap')?.textContent).toBe('Vuelta 1: 0:30');
   });
 
   it('pausar, continuar, saltar fase y salir con confirmación', () => {

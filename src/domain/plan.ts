@@ -109,6 +109,10 @@ function compileCountdown(config: CountdownConfig): Plan {
   return buildPlan([countdownPhase('timer', config.durationSec)]);
 }
 
+function compileStopwatch(): Plan {
+  return buildPlan([{ kind: 'timer', durationMs: null, direction: 'up', ...NO_CONTEXT }]);
+}
+
 type Compilers = { [K in TimerKind]: (config: Extract<TimerConfig, { kind: K }>) => Plan };
 
 /**
@@ -121,6 +125,7 @@ const COMPILERS: Compilers = {
   amrap: compileAmrap,
   fortime: compileForTime,
   countdown: compileCountdown,
+  stopwatch: compileStopwatch,
 };
 
 export function compilePlan(config: TimerConfig): Plan {

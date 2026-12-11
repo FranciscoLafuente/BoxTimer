@@ -6,7 +6,6 @@ export type Route =
   | { readonly name: 'home' }
   | { readonly name: 'settings' }
   | { readonly name: 'new'; readonly kind: TimerKind }
-  | { readonly name: 'preset'; readonly id: string }
   | { readonly name: 'edit'; readonly id: string }
   | { readonly name: 'run' }
   | { readonly name: 'import'; readonly payload: string }
@@ -20,7 +19,6 @@ export const routeHash = {
   settings: '#/ajustes',
   run: '#/ejecutar',
   newTimer: (kind: TimerKind): string => `#/nuevo/${kind}`,
-  preset: (id: string): string => `#/plantilla/${id}`,
   edit: (id: string): string => `#/editar/${id}`,
 } as const;
 
@@ -30,8 +28,6 @@ function parseWithArgument(section: string, argument: string): Route {
       const kind = TIMER_KINDS.find((candidate) => candidate === argument);
       return kind === undefined ? { name: 'notFound' } : { name: 'new', kind };
     }
-    case 'plantilla':
-      return ID_PATTERN.test(argument) ? { name: 'preset', id: argument } : { name: 'notFound' };
     case 'editar':
       return ID_PATTERN.test(argument) ? { name: 'edit', id: argument } : { name: 'notFound' };
     case 'importar':
