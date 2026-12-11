@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="BoxTimer">
+  <rect width="512" height="512" fill="#0b0f14"/>
+  <rect x="230" y="92" width="52" height="34" rx="8" fill="#22c55e"/>
+  <rect x="244" y="124" width="24" height="34" fill="#22c55e"/>
+  <circle cx="256" cy="296" r="136" fill="none" stroke="#22c55e" stroke-width="30"/>
+  <path d="M256 296 L256 204" stroke="#f2f5f8" stroke-width="22" stroke-linecap="round" fill="none"/>
+  <path d="M256 296 L322 338" stroke="#f2f5f8" stroke-width="22" stroke-linecap="round" fill="none"/>
+  <circle cx="256" cy="296" r="16" fill="#f2f5f8"/>
+</svg>

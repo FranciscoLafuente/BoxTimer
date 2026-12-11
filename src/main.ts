@@ -1,0 +1,133 @@
+import './ui/styles.css';
+import { registerSW } from 'virtual:pwa-register';
+import { TimerLibrary } from './application/library';
+import { TimerSession } from './application/session';
+import { SettingsStore } from './application/settings';
+import { buildShareUrl } from './application/share';
+import { I18n } from './i18n';
+import { WebAudioBeeper } from './infrastructure/audio';
+import { BrowserSpeech, BrowserVibration, DeviceCuePlayer } from './infrastructure/device-cues';
+import { shareLink } from './infrastructure/share-link';
+import {
+  LocalStorageSettingsRepository,
+  LocalStorageTimerRepository,
+  getBrowserStorage,
+} from './infrastructure/storage';
+import { intervalScheduler, randomId, systemClock } from './infrastructure/system';
+import { createBrowserWakeLock } from './infrastructure/wake-lock';
+import { applyAppearance, resolveLocale } from './ui/appearance';
+import type { AppContext, UpdateChannel } from './ui/context';
+import { routeHash } from './ui/routes';
+import { Router } from './ui/router';
+
+function createUpdateChannel(): UpdateChannel {
+  let available = false;
+  const listeners = new Set<() => void>();
+  const apply = import.meta.env.PROD
+    ? registerSW({
+        onNeedRefresh() {
+          available = true;
+          listeners.forEach((listener) => {
+            listener();
+          });
+        },
+        onRegisterError(error: unknown) {
+          console.error('No se pudo registrar el service worker', error);
+        },
+      })
+    : () => Promise.resolve();
+  return {
+    available: () => available,
+    apply: () => {
+      void apply(true);
+    },
+    onChange: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
+/** Raíz de composición: único lugar donde se instancian y conectan las implementaciones. */
+async function bootstrap(outlet: HTMLElement): Promise<void> {
+  const storage = getBrowserStorage();
+  const settings = new SettingsStore(new LocalStorageSettingsRepository(storage));
+  await settings.load();
+
+  const i18n = new I18n(resolveLocale(settings.value.language, navigator.languages));
+  const cuePlayer = new DeviceCuePlayer({
+    tones: new WebAudioBeeper(),
+    speech: new BrowserSpeech(),
+    vibration: new BrowserVibration(),
+    settings: () => settings.value,
+    translate: i18n.t,
+    locale: () => i18n.locale,
+  });
+
+  const ctx: AppContext = {
+    i18n,
+    settings,
+    library: new TimerLibrary(new LocalStorageTimerRepository(storage), systemClock, randomId),
+    screenAwake: createBrowserWakeLock(),
+    updates: createUpdateChannel(),
+    version: __APP_VERSION__,
+    pendingRun: null,
+    navigate: (hash) => {
+      window.location.hash = hash;
+    },
+    createSession: (plan) =>
+      new TimerSession(plan, {
+        clock: systemClock,
+        scheduler: intervalScheduler,
+        cues: cuePlayer,
+        countdownFrom: settings.value.countdownSeconds,
+      }),
+    unlockFeedback: () => {
+      cuePlayer.unlock();
+    },
+    previewSound: () => {
+      cuePlayer.unlock();
+      cuePlayer.play({
+        type: 'phaseStart',
+        phase: {
+          kind: 'work',
+          durationMs: 1000,
+          direction: 'down',
+          round: 1,
+          totalRounds: 1,
+          set: 1,
+          totalSets: 1,
+        },
+      });
+    },
+    share: (draft) => shareLink(buildShareUrl(window.location.href, draft), draft.name),
+  };
+
+  const router = new Router(ctx, outlet);
+  const syncAppearance = (): void => {
+    const locale = resolveLocale(settings.value.language, navigator.languages);
+    const changed = locale !== i18n.locale;
+    i18n.setLocale(locale);
+    applyAppearance(document.documentElement, settings.value.theme, locale);
+    if (changed) {
+      void router.refresh();
+    }
+  };
+  settings.subscribe(syncAppearance);
+  applyAppearance(document.documentElement, settings.value.theme, i18n.locale);
+  if (window.location.hash === '') {
+    window.location.hash = routeHash.home;
+  }
+  router.start();
+}
+
+const outlet = document.getElementById('app');
+if (outlet === null) {
+  throw new Error('No se encontró el contenedor #app.');
+}
+bootstrap(outlet).catch((error: unknown) => {
+  console.error('Error al iniciar la aplicación', error);
+  outlet.textContent = 'No se pudo iniciar la aplicación. Recarga la página.';
+});

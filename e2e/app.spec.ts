@@ -1,0 +1,138 @@
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+/** Recoge errores de consola y violaciones de CSP durante cada prueba. */
+function watchConsole(page: Page): string[] {
+  const problems: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') {
+      problems.push(message.text());
+    }
+  });
+  page.on('pageerror', (error) => problems.push(error.message));
+  return problems;
+}
+
+function toPayload(value: unknown): string {
+  const bytes = new TextEncoder().encode(JSON.stringify(value));
+  const binary = Array.from(bytes, (byte) => String.fromCharCode(byte)).join('');
+  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+}
+
+test('flujo completo: plantilla, validación, ejecución, pausa y salida', async ({ page }) => {
+  const problems = watchConsole(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Tabata 20/10 × 8' }).click();
+  await expect(page.getByText('Duración total: 4:00')).toBeVisible();
+
+  await page.locator('#field-rounds').fill('0');
+  await expect(page.getByRole('button', { name: 'Empezar' })).toBeDisabled();
+  await expect(page.getByText('Debe estar entre 1 y 99')).toBeVisible();
+  await page.locator('#field-rounds').fill('8');
+  await expect(page.getByRole('button', { name: 'Empezar' })).toBeEnabled();
+
+  await page.getByRole('button', { name: 'Empezar' }).click();
+  await page.getByRole('button', { name: 'Empezar' }).click();
+  await expect(page.locator('.runner')).toHaveAttribute('data-phase', 'prepare');
+  await expect(page.locator('.runner__clock')).toHaveText(/0:0[6-9]/);
+  await expect(page.locator('.runner__screen')).toContainText('Pantalla siempre encendida');
+
+  await page.getByRole('button', { name: 'Pausa' }).click();
+  const frozen = await page.locator('.runner__clock').textContent();
+  await page.waitForTimeout(1300);
+  await expect(page.locator('.runner__clock')).toHaveText(frozen ?? '');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+
+  await page.getByRole('button', { name: '▶▶' }).click();
+  await expect(page.locator('.runner')).toHaveAttribute('data-phase', 'work');
+  await expect(page.locator('.runner__meta')).toHaveText('Ronda 1 de 8');
+
+  await page.getByRole('button', { name: 'Salir' }).click();
+  await page.getByRole('button', { name: 'Confirmar salida' }).click();
+  await expect(page.getByRole('heading', { name: 'BoxTimer' })).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('guarda un temporizador y sobrevive a recargar la página', async ({ page }) => {
+  await page.goto('/#/nuevo/amrap');
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByText('Guardado')).toBeVisible();
+  await page.goto('/#/');
+  await page.reload();
+  await expect(page.locator('.card')).toContainText('AMRAP');
+});
+
+test('AMRAP cuenta rondas y For Time registra vueltas y termina', async ({ page }) => {
+  await page.goto('/#/plantilla/amrap12');
+  await page.getByRole('button', { name: 'Empezar' }).click();
+  await page.getByRole('button', { name: 'Empezar' }).click();
+  // Durante la preparación todavía no se pueden contar rondas.
+  await expect(page.getByRole('button', { name: '+1 ronda' })).toBeDisabled();
+  await expect(page.locator('.runner__rounds')).toHaveText('Rondas: 0');
+
+  await page.goto('/#/plantilla/stopwatch');
+  await page.getByRole('button', { name: 'Empezar' }).click();
+  await page.getByRole('button', { name: 'Empezar' }).click();
+  await page.waitForTimeout(1100);
+  await page.getByRole('button', { name: 'Vuelta' }).click();
+  await expect(page.locator('.runner__lap').first()).toContainText('Vuelta 1');
+  await page.getByRole('button', { name: 'Terminar' }).click();
+  await expect(page.locator('.runner__phase')).toHaveText('¡Terminado!');
+});
+
+test('un enlace compartido se muestra como texto y solo se guarda tras confirmar', async ({
+  page,
+}) => {
+  const problems = watchConsole(page);
+  const payload = await page.evaluate(
+    (value) => value,
+    toPayload({
+      v: 1,
+      name: 'WOD <img src=x onerror=alert(1)>',
+      config: { kind: 'amrap', prepareSec: 10, durationSec: 720 },
+    }),
+  );
+  await page.goto(`/#/importar/${payload}`);
+  await expect(page.getByText('Temporizador compartido')).toBeVisible();
+  await expect(page.locator('img')).toHaveCount(0);
+  await expect(page.locator('.card')).toContainText('<img src=x onerror=alert(1)>');
+  await page.getByRole('button', { name: 'Guardar en mis temporizadores' }).click();
+  await expect(page.locator('.card')).toHaveCount(1);
+  expect(problems).toEqual([]);
+});
+
+test('un enlace dañado muestra un error y no rompe la app', async ({ page }) => {
+  await page.goto('/#/importar/AAAA');
+  await expect(page.getByText('El enlace no es válido')).toBeVisible();
+});
+
+test('cambia de idioma sin recargar', async ({ page }) => {
+  await page.goto('/#/ajustes');
+  await page.locator('select').last().selectOption('en');
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+});
+
+test('la CSP de producción está activa y no hay violaciones', async ({ page }) => {
+  const violations: string[] = [];
+  page.on('console', (message) => {
+    if (/Content Security Policy|Refused to/.test(message.text())) {
+      violations.push(message.text());
+    }
+  });
+  await page.goto('/');
+  const csp = await page
+    .locator('meta[http-equiv="Content-Security-Policy"]')
+    .getAttribute('content');
+  expect(csp).toContain("default-src 'none'");
+  expect(csp).toContain("script-src 'self'");
+  expect(violations).toEqual([]);
+});
+
+test('funciona sin conexión gracias al service worker', async ({ page, context }) => {
+  await page.goto('/');
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await page.reload();
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'BoxTimer' })).toBeVisible();
+});

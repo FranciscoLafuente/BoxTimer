@@ -1,0 +1,9 @@
+dist
+coverage
+dev-dist
+node_modules
+package-lock.json
+public/icons
+test-results
+playwright-report
+sbom.cdx.json

@@ -1,0 +1,13 @@
+node_modules
+dist
+dev-dist
+coverage
+*.local
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+sbom.cdx.json
+test-results
+playwright-report

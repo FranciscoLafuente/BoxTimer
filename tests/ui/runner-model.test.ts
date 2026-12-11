@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import { compilePlan } from '../../src/domain/plan';
+import { EDITOR_FIELDS } from '../../src/ui/views/editor-fields';
+import { FIELD_RULES } from '../../src/domain/validation';
+import { TIMER_KINDS } from '../../src/domain/types';
+import { I18n } from '../../src/i18n';
+import {
+  clockSize,
+  lapEntries,
+  lapTimes,
+  mainBlockStart,
+  metaText,
+  phaseProgress,
+} from '../../src/ui/views/runner-model';
+import { describeConfig, totalDuration } from '../../src/ui/format';
+import { describeIssue } from '../../src/ui/issues';
+
+describe('runner-model', () => {
+  it('lapTimes mide cada vuelta desde la anterior (o desde el origen)', () => {
+    expect(lapTimes([70_000, 130_000, 200_000], 10_000)).toEqual([60_000, 60_000, 70_000]);
+    expect(lapTimes([], 0)).toEqual([]);
+  });
+
+  it('lapEntries devuelve las últimas N, la más reciente primero', () => {
+    const entries = lapEntries([10, 20, 30, 40], 0, 2);
+    expect(entries.map((entry) => entry.n)).toEqual([4, 3]);
+    expect(lapEntries([10, 20], 0, Infinity).map((entry) => entry.n)).toEqual([2, 1]);
+  });
+
+  it('mainBlockStart es el inicio de la última fase', () => {
+    const plan = compilePlan({ kind: 'fortime', prepareSec: 10, capSec: 0 });
+    expect(mainBlockStart(plan)).toBe(10_000);
+  });
+
+  it('phaseProgress se acota entre 0 y 1 y es 0 sin duración', () => {
+    const plan = compilePlan({ kind: 'countdown', durationSec: 10 });
+    const phase = plan.phases[0]!;
+    expect(phaseProgress(phase, 2_500)).toBe(0.25);
+    expect(phaseProgress(phase, 99_999)).toBe(1);
+    const open = compilePlan({ kind: 'fortime', prepareSec: 0, capSec: 0 }).phases[0]!;
+    expect(phaseProgress(open, 5_000)).toBe(0);
+  });
+
+  it('clockSize clasifica por número de caracteres', () => {
+    expect(clockSize('0:20')).toBe('short');
+    expect(clockSize('10:00')).toBe('medium');
+    expect(clockSize('1:00:00')).toBe('long');
+  });
+
+  it('metaText compone ronda y serie', () => {
+    const { t } = new I18n('es');
+    const plan = compilePlan({
+      kind: 'intervals',
+      prepareSec: 0,
+      workSec: 10,
+      restSec: 5,
+      rounds: 3,
+      sets: 2,
+      setRestSec: 0,
+      cooldownSec: 0,
+    });
+    expect(metaText(plan.phases[0]!, t)).toBe('Ronda 1 de 3 · Serie 1 de 2');
+    const single = compilePlan({ kind: 'emom', prepareSec: 0, intervalSec: 60, rounds: 4 });
+    expect(metaText(single.phases[1]!, t)).toBe('Ronda 2 de 4');
+    expect(metaText(compilePlan({ kind: 'countdown', durationSec: 5 }).phases[0]!, t)).toBe('');
+  });
+});
+
+describe('editor-fields', () => {
+  it('el editor cubre exactamente los campos que valida el dominio (DRY)', () => {
+    TIMER_KINDS.forEach((kind) => {
+      expect(EDITOR_FIELDS[kind].map((spec) => spec.key).sort()).toEqual(
+        Object.keys(FIELD_RULES[kind]).sort(),
+      );
+    });
+  });
+
+  it('todas las etiquetas existen en el catálogo', () => {
+    const { t } = new I18n('es');
+    TIMER_KINDS.forEach((kind) => {
+      EDITOR_FIELDS[kind].forEach((spec) => {
+        expect(t(spec.labelKey)).not.toBe('');
+      });
+    });
+  });
+});
+
+describe('format e issues', () => {
+  const { t } = new I18n('es');
+
+  it('describeConfig cubre todos los tipos', () => {
+    expect(describeConfig({ kind: 'amrap', prepareSec: 0, durationSec: 720 }, t)).toBe(
+      'AMRAP 12:00',
+    );
+    expect(describeConfig({ kind: 'fortime', prepareSec: 0, capSec: 0 }, t)).toBe('Sin límite');
+    expect(describeConfig({ kind: 'fortime', prepareSec: 0, capSec: 900 }, t)).toBe('Límite 15:00');
+    expect(describeConfig({ kind: 'countdown', durationSec: 60 }, t)).toBe('Cuenta atrás 1:00');
+    expect(describeConfig({ kind: 'emom', prepareSec: 0, intervalSec: 60, rounds: 10 }, t)).toBe(
+      'Cada 1:00 · 10 intervalos',
+    );
+    expect(
+      describeConfig(
+        {
+          kind: 'intervals',
+          prepareSec: 0,
+          workSec: 20,
+          restSec: 10,
+          rounds: 8,
+          sets: 1,
+          setRestSec: 0,
+          cooldownSec: 0,
+        },
+        t,
+      ),
+    ).toContain('0:20 trabajo');
+  });
+
+  it('totalDuration es null para cronómetros sin límite', () => {
+    expect(totalDuration({ kind: 'fortime', prepareSec: 0, capSec: 0 })).toBeNull();
+    expect(totalDuration({ kind: 'countdown', durationSec: 90 })).toBe('1:30');
+  });
+
+  it('describeIssue formatea límites como m:ss en duraciones y como número en contadores', () => {
+    const issue = { field: 'x', code: 'outOfRange', min: 1, max: 90 } as const;
+    expect(describeIssue(issue, t, true)).toBe('Debe estar entre 0:01 y 1:30.');
+    expect(describeIssue(issue, t, false)).toBe('Debe estar entre 1 y 90.');
+    expect(describeIssue({ field: 'name', code: 'invalidName' }, t, false)).toContain('nombre');
+  });
+});
