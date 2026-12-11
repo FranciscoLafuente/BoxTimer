@@ -70,6 +70,10 @@ El Nivel 1 cubre lo básico; no se pretende Nivel 3 (aplicaciones críticas).
    cuenta de GitHub: configuración del repositorio, no del código.
 5. **Revisión humana formal** requisito a requisito del ASVS si algún día manejas datos personales,
    cuentas o un servidor: el Nivel 1 actual deja de ser suficiente.
+6. **`npm audit signatures` es informativo, no bloqueante.** Hoy falla con `EMISSINGSIGNATUREKEY`
+   en `@vitest/istanbul-lib-report` (no encuentra la clave pública de su atestación). No indica una
+   firma inválida, pero impide usarlo como barrera. Al actualizar vitest, vuelve a probarlo y, si
+   pasa, quita `continue-on-error` en `.github/workflows/ci.yml`.
 
 ## Verificación continua
 

@@ -13,6 +13,32 @@ function watchConsole(page: Page): string[] {
   return problems;
 }
 
+type WakeLockMode = 'granted' | 'denied' | 'unsupported';
+
+/**
+ * Sustituye la Screen Wake Lock API por una simulada. Así la prueba no depende de que el
+ * Chromium del CI (sin pantalla real) conceda o no el bloqueo, y se comprueban los tres casos.
+ */
+async function stubWakeLock(page: Page, mode: WakeLockMode): Promise<void> {
+  await page.addInitScript((wakeLockMode: WakeLockMode) => {
+    if (wakeLockMode === 'unsupported') {
+      Reflect.deleteProperty(Navigator.prototype, 'wakeLock');
+      Reflect.deleteProperty(navigator, 'wakeLock');
+      return;
+    }
+    const wakeLock = {
+      request: () =>
+        wakeLockMode === 'denied'
+          ? Promise.reject(new DOMException('Denegado', 'NotAllowedError'))
+          : Promise.resolve({
+              release: () => Promise.resolve(),
+              addEventListener: () => undefined,
+            }),
+    };
+    Object.defineProperty(navigator, 'wakeLock', { value: wakeLock, configurable: true });
+  }, mode);
+}
+
 function toPayload(value: unknown): string {
   const bytes = new TextEncoder().encode(JSON.stringify(value));
   const binary = Array.from(bytes, (byte) => String.fromCharCode(byte)).join('');
@@ -21,6 +47,7 @@ function toPayload(value: unknown): string {
 
 test('flujo completo: plantilla, validación, ejecución, pausa y salida', async ({ page }) => {
   const problems = watchConsole(page);
+  await stubWakeLock(page, 'granted');
   await page.goto('/');
   await page.getByRole('button', { name: 'Tabata 20/10 × 8' }).click();
   await expect(page.getByText('Duración total: 4:00')).toBeVisible();
@@ -51,6 +78,18 @@ test('flujo completo: plantilla, validación, ejecución, pausa y salida', async
   await page.getByRole('button', { name: 'Confirmar salida' }).click();
   await expect(page.getByRole('heading', { name: 'BoxTimer' })).toBeVisible();
   expect(problems).toEqual([]);
+});
+
+test('avisa en pantalla si no se puede mantener la pantalla encendida', async ({ page }) => {
+  for (const mode of ['denied', 'unsupported'] as const) {
+    await stubWakeLock(page, mode);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Descanso 1:00' }).click();
+    await page.getByRole('button', { name: 'Empezar' }).click();
+    await page.getByRole('button', { name: 'Empezar' }).click();
+    await expect(page.locator('.runner__warning')).toBeVisible();
+    await expect(page.locator('.runner__screen')).toHaveText('');
+  }
 });
 
 test('guarda un temporizador y sobrevive a recargar la página', async ({ page }) => {
