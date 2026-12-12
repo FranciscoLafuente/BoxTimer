@@ -1,5 +1,12 @@
 import { compilePlan } from './plan';
-import type { ConfigField, SavedTimer, TimerConfig, TimerDraft, TimerKind } from './types';
+import type {
+  ConfigField,
+  IntervalBlock,
+  SavedTimer,
+  TimerConfig,
+  TimerDraft,
+  TimerKind,
+} from './types';
 import { TIMER_KINDS } from './types';
 
 /**
@@ -21,6 +28,7 @@ export type IssueCode =
   | 'invalidId'
   | 'invalidDate'
   | 'tooManyIntervals'
+  | 'tooManyBlocks'
   | 'tooLong';
 
 export interface ValidationIssue {
@@ -37,6 +45,7 @@ export type Result<T> =
 export const MAX_NAME_LENGTH = 60;
 export const MAX_TOTAL_INTERVALS = 500;
 export const MAX_TOTAL_MS = 24 * 60 * 60 * 1000;
+export const MAX_BLOCKS = 20;
 const ID_PATTERN = /^[A-Za-z0-9-]{1,64}$/;
 
 const range = (min: number, max: number): IntRange => ({ min, max });
@@ -56,11 +65,20 @@ export const FIELD_RULES: FieldRules = {
     setRestSec: LONG_SECONDS,
     cooldownSec: LONG_SECONDS,
   },
+  custom: { prepareSec: PREPARE },
   emom: { prepareSec: PREPARE, intervalSec: range(10, 3599), rounds: range(1, 120) },
   amrap: { prepareSec: PREPARE, durationSec: range(1, 5999) },
   fortime: { prepareSec: PREPARE, capSec: LONG_SECONDS },
   countdown: { durationSec: range(1, 5999) },
   stopwatch: {},
+};
+
+/** Límites de cada bloque de los intervalos personalizados. */
+export const BLOCK_RULES: Record<keyof IntervalBlock, IntRange> = {
+  rounds: range(1, 99),
+  workSec: range(1, 5999),
+  restSec: LONG_SECONDS,
+  blockRestSec: LONG_SECONDS,
 };
 
 const fail = (...issues: ValidationIssue[]): Result<never> => ({ ok: false, issues });
@@ -88,18 +106,64 @@ function checkInteger(field: string, value: unknown, rule: IntRange): Validation
   return null;
 }
 
-function checkTotals(config: TimerConfig): ValidationIssue | null {
+function intervalCount(config: TimerConfig): { field: string; count: number } | null {
+  if (config.kind === 'custom') {
+    return { field: 'blocks', count: config.blocks.reduce((sum, block) => sum + block.rounds, 0) };
+  }
   if ('rounds' in config) {
-    const sets = 'sets' in config ? config.sets : 1;
-    if (config.rounds * sets > MAX_TOTAL_INTERVALS) {
-      return { field: 'rounds', code: 'tooManyIntervals', max: MAX_TOTAL_INTERVALS };
-    }
+    return { field: 'rounds', count: config.rounds * ('sets' in config ? config.sets : 1) };
+  }
+  return null;
+}
+
+function checkTotals(config: TimerConfig): ValidationIssue | null {
+  const intervals = intervalCount(config);
+  if (intervals !== null && intervals.count > MAX_TOTAL_INTERVALS) {
+    return { field: intervals.field, code: 'tooManyIntervals', max: MAX_TOTAL_INTERVALS };
   }
   const { totalMs } = compilePlan(config);
   if (totalMs !== null && totalMs > MAX_TOTAL_MS) {
     return { field: 'config', code: 'tooLong' };
   }
   return null;
+}
+
+function parseIntegers(
+  source: Record<string, unknown>,
+  rules: Readonly<Record<string, IntRange>>,
+  prefix: string,
+  issues: ValidationIssue[],
+): Record<string, number> {
+  const values: Record<string, number> = {};
+  for (const [field, rule] of Object.entries<IntRange>(rules)) {
+    const value = ownValue(source, field);
+    const issue = checkInteger(`${prefix}${field}`, value, rule);
+    if (issue === null) {
+      values[field] = value as number;
+    } else {
+      issues.push(issue);
+    }
+  }
+  return values;
+}
+
+/** Bloques de los intervalos personalizados; errores con campo "blocks.<i>.<campo>". */
+function parseBlocks(input: unknown, issues: ValidationIssue[]): IntervalBlock[] {
+  if (!Array.isArray(input) || input.length === 0) {
+    issues.push({ field: 'blocks', code: 'invalidShape' });
+    return [];
+  }
+  if (input.length > MAX_BLOCKS) {
+    issues.push({ field: 'blocks', code: 'tooManyBlocks', max: MAX_BLOCKS });
+    return [];
+  }
+  return input.map((raw: unknown, index) => {
+    if (!isRecord(raw)) {
+      issues.push({ field: `blocks.${index}`, code: 'invalidShape' });
+      return {} as IntervalBlock;
+    }
+    return parseIntegers(raw, BLOCK_RULES, `blocks.${index}.`, issues) as unknown as IntervalBlock;
+  });
 }
 
 export function parseTimerConfig(input: unknown): Result<TimerConfig> {
@@ -110,21 +174,15 @@ export function parseTimerConfig(input: unknown): Result<TimerConfig> {
   if (!isTimerKind(kind)) {
     return fail({ field: 'kind', code: 'invalidKind' });
   }
-  const values: Record<string, number> = {};
   const issues: ValidationIssue[] = [];
-  for (const [field, rule] of Object.entries<IntRange>(FIELD_RULES[kind])) {
-    const value = ownValue(input, field);
-    const issue = checkInteger(field, value, rule);
-    if (issue === null) {
-      values[field] = value as number;
-    } else {
-      issues.push(issue);
-    }
+  const values: Record<string, unknown> = parseIntegers(input, FIELD_RULES[kind], '', issues);
+  if (kind === 'custom') {
+    values['blocks'] = parseBlocks(ownValue(input, 'blocks'), issues);
   }
   if (issues.length > 0) {
     return { ok: false, issues };
   }
-  const config = { kind, ...values } as TimerConfig;
+  const config = { kind, ...values } as unknown as TimerConfig;
   const totalsIssue = checkTotals(config);
   return totalsIssue === null ? { ok: true, value: config } : fail(totalsIssue);
 }

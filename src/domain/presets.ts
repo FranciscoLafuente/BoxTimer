@@ -11,6 +11,15 @@ const DEFAULTS: { [K in TimerKind]: ConfigOf<K> } = {
     setRestSec: 60,
     cooldownSec: 0,
   },
+  custom: {
+    kind: 'custom',
+    prepareSec: 10,
+    blocks: [
+      { rounds: 5, workSec: 40, restSec: 20, blockRestSec: 30 },
+      { rounds: 5, workSec: 60, restSec: 20, blockRestSec: 40 },
+      { rounds: 5, workSec: 90, restSec: 20, blockRestSec: 0 },
+    ],
+  },
   emom: { kind: 'emom', prepareSec: 10, intervalSec: 60, rounds: 10 },
   amrap: { kind: 'amrap', prepareSec: 10, durationSec: 10 * 60 },
   fortime: { kind: 'fortime', prepareSec: 10, capSec: 0 },

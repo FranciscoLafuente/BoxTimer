@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compilePlan } from '../../src/domain/plan';
-import { EDITOR_FIELDS } from '../../src/ui/views/editor-fields';
-import { FIELD_RULES } from '../../src/domain/validation';
+import { BLOCK_FIELDS, EDITOR_FIELDS } from '../../src/ui/views/editor-fields';
+import { BLOCK_RULES, FIELD_RULES } from '../../src/domain/validation';
 import { TIMER_KINDS } from '../../src/domain/types';
 import { I18n } from '../../src/i18n';
 import {
@@ -70,12 +70,17 @@ describe('editor-fields', () => {
   it('el editor muestra todos los campos que valida el dominio salvo el enfriamiento (DRY)', () => {
     TIMER_KINDS.forEach((kind) => {
       const hidden = kind === 'intervals' ? ['cooldownSec'] : [];
+      // Las series del modo personalizado tienen su propio editor (BLOCK_FIELDS).
       expect(EDITOR_FIELDS[kind].map((spec) => spec.key).sort()).toEqual(
         Object.keys(FIELD_RULES[kind])
           .filter((key) => !hidden.includes(key))
           .sort(),
       );
     });
+  });
+
+  it('cada campo de serie tiene regla de validación', () => {
+    expect(BLOCK_FIELDS.map((spec) => spec.key).sort()).toEqual(Object.keys(BLOCK_RULES).sort());
   });
 
   it('todas las etiquetas existen en el catálogo', () => {
@@ -92,6 +97,19 @@ describe('format e issues', () => {
   const { t } = new I18n('es');
 
   it('describeConfig cubre todos los tipos', () => {
+    expect(
+      describeConfig(
+        {
+          kind: 'custom',
+          prepareSec: 0,
+          blocks: [
+            { rounds: 5, workSec: 40, restSec: 0, blockRestSec: 30 },
+            { rounds: 3, workSec: 60, restSec: 0, blockRestSec: 0 },
+          ],
+        },
+        t,
+      ),
+    ).toBe('Personalizado · 2 series · 8 rondas');
     expect(describeConfig({ kind: 'amrap', prepareSec: 0, durationSec: 720 }, t)).toBe(
       'AMRAP 12:00',
     );

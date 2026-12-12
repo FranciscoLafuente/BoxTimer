@@ -4,10 +4,12 @@
  * compilado trabaja en milisegundos.
  */
 
-export type TimerKind = 'intervals' | 'emom' | 'amrap' | 'fortime' | 'countdown' | 'stopwatch';
+export type TimerKind =
+  'intervals' | 'custom' | 'emom' | 'amrap' | 'fortime' | 'countdown' | 'stopwatch';
 
 export const TIMER_KINDS: readonly TimerKind[] = [
   'intervals',
+  'custom',
   'emom',
   'amrap',
   'fortime',
@@ -24,6 +26,23 @@ export interface IntervalsConfig {
   readonly sets: number;
   readonly setRestSec: number;
   readonly cooldownSec: number;
+}
+
+/** Un bloque de intervalos personalizados: N rondas de trabajo/descanso y un descanso final. */
+export interface IntervalBlock {
+  readonly rounds: number;
+  readonly workSec: number;
+  /** Descanso entre rondas del bloque. */
+  readonly restSec: number;
+  /** Descanso tras el bloque, antes del siguiente (se ignora en el último). */
+  readonly blockRestSec: number;
+}
+
+/** Intervalos totalmente personalizables: una secuencia de bloques distintos. */
+export interface CustomConfig {
+  readonly kind: 'custom';
+  readonly prepareSec: number;
+  readonly blocks: readonly IntervalBlock[];
 }
 
 export interface EmomConfig {
@@ -57,12 +76,20 @@ export interface StopwatchConfig {
 }
 
 export type TimerConfig =
-  IntervalsConfig | EmomConfig | AmrapConfig | ForTimeConfig | CountdownConfig | StopwatchConfig;
+  | IntervalsConfig
+  | CustomConfig
+  | EmomConfig
+  | AmrapConfig
+  | ForTimeConfig
+  | CountdownConfig
+  | StopwatchConfig;
 
 export type ConfigOf<K extends TimerKind> = Extract<TimerConfig, { kind: K }>;
 
+type NumericKeys<T> = { [P in keyof T]-?: T[P] extends number ? P : never }[keyof T];
+
 /** Nombres de campo numéricos editables de una configuración. */
-export type ConfigField<K extends TimerKind> = Exclude<keyof ConfigOf<K>, 'kind'>;
+export type ConfigField<K extends TimerKind> = NumericKeys<ConfigOf<K>>;
 
 export interface TimerDraft {
   readonly name: string;

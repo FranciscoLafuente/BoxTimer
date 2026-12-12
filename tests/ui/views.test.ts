@@ -13,8 +13,8 @@ import type { TestContext } from '../helpers/context';
 
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 const button = (root: HTMLElement, text: string): HTMLButtonElement => {
-  const found = [...root.querySelectorAll('button')].find((item) =>
-    item.textContent.includes(text),
+  const found = [...root.querySelectorAll('button')].find(
+    (item) => item.textContent.includes(text) || item.getAttribute('aria-label') === text,
   );
   if (found === undefined) {
     throw new Error(`No se encontró el botón "${text}"`);
@@ -168,6 +168,59 @@ describe('vista del editor', () => {
     expect(sets.value).toBe('99');
   });
 
+  it('Intervalos ofrece un acceso discreto al modo personalizado', async () => {
+    const view = (await createEditorView(env.ctx, { name: 'new', kind: 'intervals' }))!;
+    expect(view.element.querySelector('.block')).toBeNull();
+    button(view.element, 'Personalizar series').click();
+    expect(env.navigations.at(-1)).toBe('#/nuevo/custom');
+    for (const kind of ['emom', 'amrap'] as const) {
+      const other = (await createEditorView(env.ctx, { name: 'new', kind }))!;
+      expect(other.element.textContent).not.toContain('Personalizar series');
+    }
+  });
+
+  it('el modo personalizado edita, añade y quita series y arranca con ellas', async () => {
+    const view = (await createEditorView(env.ctx, { name: 'new', kind: 'custom' }))!;
+    const root = view.element;
+    const blocks = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('.block')];
+    expect(blocks()).toHaveLength(3);
+    // El descanso tras la serie solo aparece entre series, no en la última.
+    expect(blocks().map((block) => block.querySelector('[id*="blockRestSec"]') !== null)).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect(root.querySelector('.editor__total')?.textContent).toBe('21:10');
+
+    button(root, 'Añadir serie').click();
+    expect(blocks()).toHaveLength(4);
+    expect(root.querySelector('.editor__total')?.textContent).not.toBe('21:10');
+    root.querySelector<HTMLButtonElement>('button[aria-label="Quitar serie 4"]')!.click();
+    root.querySelector<HTMLButtonElement>('button[aria-label="Quitar serie 1"]')!.click();
+    expect(blocks()).toHaveLength(2);
+
+    const rounds = root.querySelector<HTMLInputElement>('#field-b1-rounds')!;
+    type(rounds, '0');
+    expect(root.textContent).toContain('Debe estar entre 1 y 99');
+    expect(button(root, 'Empezar').disabled).toBe(true);
+    type(rounds, '3');
+    button(root, 'Empezar').click();
+    expect(env.ctx.pendingRun?.config).toEqual({
+      kind: 'custom',
+      prepareSec: 10,
+      blocks: [
+        { rounds: 3, workSec: 60, restSec: 20, blockRestSec: 40 },
+        { rounds: 5, workSec: 90, restSec: 20, blockRestSec: 0 },
+      ],
+    });
+  });
+
+  it('desde un personalizado nuevo la flecha vuelve a Intervalos', async () => {
+    const view = (await createEditorView(env.ctx, { name: 'new', kind: 'custom' }))!;
+    view.element.querySelector<HTMLButtonElement>('.editor__back')!.click();
+    expect(env.navigations.at(-1)).toBe('#/nuevo/intervals');
+  });
+
   it('devuelve null si el temporizador no existe', async () => {
     expect(await createEditorView(env.ctx, { name: 'edit', id: 'no-existe' })).toBeNull();
   });
@@ -214,6 +267,27 @@ describe('vista de ajustes', () => {
     await flush();
     expect(env.ctx.settings.value.sound).toBe(false);
     expect(view.element.textContent).toContain('0.0.0-test');
+  });
+
+  it('elige el tipo de sonido y lo hace sonar al momento', async () => {
+    let previews = 0;
+    env.ctx.previewSound = () => {
+      previews += 1;
+    };
+    const view = createSettingsView(env.ctx);
+    const style = view.element.querySelectorAll('select')[0]!;
+    expect([...style.options].map((option) => option.textContent)).toEqual([
+      'Pitido',
+      'Campana de ring de boxeo',
+      'Bocina de barco',
+      'Bocina de baloncesto',
+      'Jabalí gritando',
+    ]);
+    style.value = 'bell';
+    style.dispatchEvent(new Event('change'));
+    await flush();
+    expect(env.ctx.settings.value.soundStyle).toBe('bell');
+    expect(previews).toBe(1);
   });
 });
 
@@ -286,21 +360,51 @@ describe('vista de ejecución', () => {
     expect(element.querySelector('.runner__lap')?.textContent).toBe('Vuelta 1: 0:30');
   });
 
-  it('pausar, continuar, saltar fase y salir con confirmación', () => {
+  it('en marcha solo hay iconos de stop y pausa/play: sin flechas ni «Salir»', () => {
     const element = start({
       name: 'I',
       config: { kind: 'emom', prepareSec: 0, intervalSec: 30, rounds: 3 },
     });
     button(element, 'Empezar').click();
+    const controls = (): HTMLButtonElement[] => [
+      ...element.querySelectorAll<HTMLButtonElement>('.runner__controls button'),
+    ];
+    expect(controls().map((item) => item.getAttribute('aria-label'))).toEqual([
+      'Terminar',
+      'Pausa',
+    ]);
+    expect(controls().every((item) => item.textContent === '' && item.querySelector('svg'))).toBe(
+      true,
+    );
+    expect(element.textContent).not.toContain('▶▶');
+    expect(element.querySelector('.runner__mark')).toBeNull();
     button(element, 'Pausa').click();
     expect(element.dataset['status']).toBe('paused');
+    expect(controls()[1]?.getAttribute('aria-label')).toBe('Continuar');
     button(element, 'Continuar').click();
-    button(element, '▶▶').click();
-    expect(element.querySelector('.runner__meta')?.textContent).toBe('Ronda 2 de 3');
+    expect(element.dataset['status']).toBe('running');
+    button(element, 'Terminar').click();
     button(element, 'Salir').click();
-    expect(env.navigations).toHaveLength(0);
-    button(element, 'Confirmar salida').click();
     expect(env.navigations.at(-1)).toBe('#/');
+  });
+
+  it('el «+» de vuelta solo se ve con el tiempo corriendo y no cambia el pie de sitio', () => {
+    const element = start({ name: 'F', config: { kind: 'fortime', prepareSec: 5, capSec: 0 } });
+    const mark = element.querySelector<HTMLButtonElement>('.runner__mark')!;
+    expect(mark.getAttribute('aria-label')).toBe('Vuelta');
+    expect(mark.hidden).toBe(true);
+    button(element, 'Empezar').click();
+    expect(mark.hidden).toBe(true);
+    env.clock.advance(6_000);
+    env.scheduler.run();
+    expect(mark.hidden).toBe(false);
+    const footer = element.querySelector('.runner__footer');
+    mark.click();
+    mark.click();
+    expect(element.querySelector('.runner__footer')).toBe(footer);
+    expect(element.querySelectorAll('.runner__lap')).toHaveLength(2);
+    button(element, 'Pausa').click();
+    expect(mark.hidden).toBe(true);
   });
 
   it('Repetir devuelve al estado listo', () => {

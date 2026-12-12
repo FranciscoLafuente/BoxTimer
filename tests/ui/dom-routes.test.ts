@@ -54,6 +54,7 @@ describe('parseRoute', () => {
     ['#/ajustes', { name: 'settings' }],
     ['#/ejecutar', { name: 'run' }],
     ['#/nuevo/amrap', { name: 'new', kind: 'amrap' }],
+    ['#/nuevo/custom', { name: 'new', kind: 'custom' }],
     ['#/nuevo/stopwatch', { name: 'new', kind: 'stopwatch' }],
     ['#/editar/abc-123', { name: 'edit', id: 'abc-123' }],
     ['#/importar/abc_DEF-123', { name: 'import', payload: 'abc_DEF-123' }],

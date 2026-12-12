@@ -436,6 +436,52 @@ p {
   display: none;
 }
 
+.editor__customize {
+  justify-self: center;
+  color: var(--muted);
+  border-color: transparent;
+  font-size: 0.95rem;
+}
+
+.blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.block__header {
+  display: grid;
+  grid-template-columns: var(--tap) 1fr var(--tap);
+  align-items: center;
+}
+
+.block__title {
+  grid-column: 2;
+  font-size: 1.1rem;
+  text-align: center;
+}
+
+.block__remove {
+  grid-column: 3;
+  border-color: transparent;
+}
+
+.editor .block .field {
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+}
+
 .editor__status {
   min-height: 1.4em;
   color: var(--muted);
@@ -566,7 +612,7 @@ body:has(.runner) #app {
   --runner-bg: #374151;
 }
 
-/* Zona del reloj: ocupa el espacio sobrante y se encoge si hace falta. */
+/* Zona del reloj: ocupa el espacio sobrante; los botones van justo debajo del reloj. */
 .runner__display {
   display: flex;
   flex: 1 1 auto;
@@ -579,17 +625,9 @@ body:has(.runner) #app {
   min-height: 0;
 }
 
-/* Zona de avisos, vueltas y botones. */
-.runner__panel {
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.6rem;
-  width: min(32rem, 100%);
-}
-
 .runner__warning {
+  flex: 0 0 auto;
+  width: min(32rem, 100%);
   padding: 0.5rem 0.8rem;
   border-radius: var(--radius);
   background: #7f1d1d;
@@ -608,7 +646,7 @@ body:has(.runner) #app {
 }
 
 .runner__clock {
-  font-size: min(30vw, 24vh, 12rem);
+  font-size: min(31vw, 27vh, 13rem);
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -617,11 +655,11 @@ body:has(.runner) #app {
 
 /* El tamaño se ajusta al número de caracteres para que "1:00:00" no se desborde. */
 .runner__clock[data-chars='short'] {
-  font-size: min(38vw, 26vh, 14rem);
+  font-size: min(40vw, 30vh, 15rem);
 }
 
 .runner__clock[data-chars='long'] {
-  font-size: min(19vw, 20vh, 8rem);
+  font-size: min(20vw, 22vh, 9rem);
 }
 
 .runner__meta,
@@ -651,17 +689,75 @@ body:has(.runner) #app {
   transform: scaleX(var(--progress));
 }
 
-.runner__marks {
+/* Vertical: stop a la izquierda y play a la derecha, bajo el reloj. */
+.runner__controls {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 0.1rem;
-  max-height: 4.6rem;
-  overflow-y: auto;
+  justify-content: space-between;
+  gap: 1rem;
+  width: min(26rem, 100%);
+  margin-top: 0.5rem;
 }
 
-.runner__marks:empty {
-  display: none;
+.runner .button--control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 5rem;
+  height: 5rem;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.runner .button--control .icon {
+  width: 2.4rem;
+  height: 2.4rem;
+}
+
+.runner .button--stop {
+  background: rgb(0 0 0 / 0.35);
+  border-color: rgb(255 255 255 / 0.45);
+  color: #ffffff;
+}
+
+.runner__controls > .button:not(.button--control) {
+  flex: 0 1 10rem;
+  min-height: 3.5rem;
+  font-size: 1.15rem;
+}
+
+.runner .button--ghost {
+  color: #ffffff;
+  border-color: rgb(255 255 255 / 0.5);
+}
+
+/* Pie de altura fija: las vueltas nuevas no empujan el reloj hacia arriba. */
+.runner__footer {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  height: 5rem;
+}
+
+.runner__marks {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 0.1rem;
+  min-width: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  text-align: left;
+}
+
+.runner[data-status='finished'] .runner__marks {
+  justify-content: flex-start;
 }
 
 .runner__rounds {
@@ -674,79 +770,86 @@ body:has(.runner) #app {
   color: #e5e7eb;
 }
 
-.runner__controls {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
+/* Oculto conserva su hueco: ni el pie ni el reloj se mueven al aparecer. */
+.runner .runner__mark[hidden] {
+  display: inline-flex;
+  visibility: hidden;
 }
 
-.runner__row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-}
-
-.runner__row .button:not(.button--huge):not(.button--round) {
-  flex: 1;
-}
-
-.runner .button--huge {
-  min-height: 4rem;
-}
-
-.runner .button--round {
-  min-width: 4rem;
-  min-height: 4rem;
-}
-
-.runner .button--ghost {
-  color: #ffffff;
-  border-color: rgb(255 255 255 / 0.5);
-}
-
-.runner .button:not(.button--primary):not(.button--accent):not(.button--ghost) {
-  background: rgb(0 0 0 / 0.35);
-  color: #ffffff;
-  border-color: rgb(255 255 255 / 0.4);
-}
-
-/* Horizontal: reloj a la izquierda y controles a la derecha, para que todo quepa sin scroll. */
+/* Horizontal: el reloj ocupa toda la pantalla; botones en las esquinas. */
 @media (orientation: landscape) and (max-height: 36rem) {
   .runner {
-    flex-direction: row;
-    align-items: stretch;
+    position: relative;
     justify-content: center;
-    gap: 1rem;
     padding: 0.5rem 0.75rem;
   }
 
-  .runner__display {
-    flex: 1 1 0;
-    gap: 0.25rem;
+  .runner__warning {
+    position: absolute;
+    top: 0.5rem;
+    left: 50%;
+    z-index: 1;
+    width: min(26rem, 50vw);
+    transform: translateX(-50%);
   }
 
-  .runner__panel {
-    flex: 0 0 min(21rem, 42vw);
-    justify-content: center;
-    gap: 0.4rem;
+  .runner__display {
+    gap: 0.2rem;
+  }
+
+  .runner__controls {
+    position: absolute;
+    inset: 0.75rem 0.75rem auto;
     width: auto;
+    margin: 0;
+    pointer-events: none;
+  }
+
+  .runner__controls > * {
+    pointer-events: auto;
+  }
+
+  .runner__footer {
+    position: absolute;
+    inset: auto 0.75rem 0.75rem;
+    width: auto;
+    height: auto;
+    max-height: 40vh;
+    pointer-events: none;
+  }
+
+  .runner__footer > * {
+    pointer-events: auto;
+  }
+
+  .runner__marks {
+    max-height: 40vh;
+  }
+
+  .runner .button--control {
+    width: 4.25rem;
+    height: 4.25rem;
+  }
+
+  .runner .button--control .icon {
+    width: 2rem;
+    height: 2rem;
   }
 
   .runner__phase {
-    font-size: clamp(1.2rem, 7vh, 2rem);
+    font-size: clamp(1.1rem, 7vh, 2rem);
   }
 
   .runner__clock {
-    font-size: min(17vw, 40vh);
+    font-size: min(25vw, 54vh);
   }
 
   .runner__clock[data-chars='short'] {
-    font-size: min(22vw, 44vh);
+    font-size: min(31vw, 58vh);
   }
 
   .runner__clock[data-chars='long'] {
-    font-size: min(11vw, 32vh);
+    font-size: min(17vw, 44vh);
   }
 
   .runner__meta,
@@ -755,36 +858,14 @@ body:has(.runner) #app {
     font-size: clamp(0.95rem, 5vh, 1.3rem);
   }
 
-  .runner__controls {
-    gap: 0.4rem;
+  .progress {
+    width: min(26rem, 50%);
   }
 
-  .runner .button--huge {
-    min-height: 3.2rem;
-    font-size: 1.25rem;
-  }
-
-  .runner .button--round {
-    min-width: 3.2rem;
-    min-height: 3.2rem;
-  }
-
-  .runner .button {
-    min-height: 2.8rem;
-    padding-block: 0.3rem;
-  }
-
-  .runner .button--huge,
-  .runner .button--round {
-    min-height: 3.2rem;
-  }
-
-  .runner__marks {
-    max-height: 4.2rem;
-  }
-
-  .runner__row {
-    gap: 0.5rem;
+  .runner__controls > .button:not(.button--control) {
+    flex: 0 0 auto;
+    min-height: 3rem;
+    padding-inline: 1.25rem;
   }
 }
 

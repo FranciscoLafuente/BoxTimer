@@ -91,6 +91,53 @@ describe('parseTimerConfig', () => {
   });
 });
 
+describe('parseTimerConfig - custom', () => {
+  const block = { rounds: 5, workSec: 40, restSec: 20, blockRestSec: 30 };
+
+  it('acepta series válidas y descarta campos desconocidos de cada serie', () => {
+    const result = parseTimerConfig({
+      kind: 'custom',
+      prepareSec: 10,
+      blocks: [{ ...block, extra: 'x' }, block],
+    });
+    expect(result.ok && result.value).toEqual({
+      kind: 'custom',
+      prepareSec: 10,
+      blocks: [block, block],
+    });
+  });
+
+  it('señala el campo exacto de la serie que falla', () => {
+    expect(
+      issueCodes({ kind: 'custom', prepareSec: 0, blocks: [block, { ...block, workSec: 0 }] }),
+    ).toEqual(['blocks.1.workSec:outOfRange']);
+  });
+
+  it.each([undefined, [], 'x', {}])('exige una lista de series no vacía: %j', (blocks) => {
+    expect(issueCodes({ kind: 'custom', prepareSec: 0, blocks })).toEqual(['blocks:invalidShape']);
+  });
+
+  it('rechaza series que no son objetos y demasiadas series', () => {
+    expect(issueCodes({ kind: 'custom', prepareSec: 0, blocks: [block, 3] })).toEqual([
+      'blocks.1:invalidShape',
+    ]);
+    expect(
+      issueCodes({
+        kind: 'custom',
+        prepareSec: 0,
+        blocks: Array.from({ length: 21 }, () => block),
+      }),
+    ).toEqual(['blocks:tooManyBlocks']);
+  });
+
+  it('limita el total de intervalos sumando todas las series', () => {
+    const big = { ...block, rounds: 99, workSec: 1, restSec: 0, blockRestSec: 0 };
+    expect(
+      issueCodes({ kind: 'custom', prepareSec: 0, blocks: Array.from({ length: 6 }, () => big) }),
+    ).toEqual(['blocks:tooManyIntervals']);
+  });
+});
+
 describe('sanitizeName', () => {
   it('recorta, colapsa espacios y limita la longitud', () => {
     expect(sanitizeName('  Mi   WOD  ')).toBe('Mi WOD');

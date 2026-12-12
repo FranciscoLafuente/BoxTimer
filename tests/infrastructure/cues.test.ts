@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DEFAULT_SETTINGS } from '../../src/application/settings';
+import { DEFAULT_SETTINGS, SOUND_STYLES } from '../../src/application/settings';
 import type { Settings } from '../../src/application/settings';
 import type { Cue } from '../../src/domain/cues';
 import type { Phase, PhaseKind } from '../../src/domain/types';
@@ -48,6 +48,32 @@ describe('presentación de avisos', () => {
     expect(tonesFor(finish).length).toBeGreaterThan(tonesFor(tick).length);
   });
 
+  it('cada estilo de sonido tiene inicio, descanso y final propios y válidos', () => {
+    const signatures = new Set<string>();
+    SOUND_STYLES.forEach((style) => {
+      const set = [start('work'), start('rest'), finish].map((cue) => tonesFor(cue, style));
+      set.forEach((tones) => {
+        expect(tones.length).toBeGreaterThan(0);
+        tones.forEach((tone) => {
+          expect(tone.frequencyHz).toBeGreaterThan(50);
+          expect(tone.durationMs).toBeGreaterThan(0);
+          expect(tone.gain ?? 1).toBeLessThanOrEqual(1);
+          (tone.glideHz ?? []).forEach((hz) => {
+            expect(hz).toBeGreaterThan(50);
+          });
+        });
+      });
+      expect(set[0]).not.toEqual(set[1]);
+      signatures.add(JSON.stringify(set[0]));
+    });
+    expect(signatures.size).toBe(SOUND_STYLES.length);
+  });
+
+  it('la cuenta atrás y la preparación usan siempre el pitido corto', () => {
+    expect(tonesFor(tick, 'boar')).toEqual(tonesFor(tick));
+    expect(tonesFor(start('prepare'), 'shipHorn')).toEqual(tonesFor(start('prepare')));
+  });
+
   it('vibra con patrones distintos', () => {
     expect(vibrationFor(tick)).toEqual([40]);
     expect(vibrationFor(start('work'))).not.toEqual(vibrationFor(start('rest')));
@@ -91,6 +117,12 @@ describe('DeviceCuePlayer', () => {
     expect(tones.play).toHaveBeenCalledWith(tonesFor(start('work', 1)), 0.8);
     expect(vibration.vibrate).toHaveBeenCalled();
     expect(speech.speak).not.toHaveBeenCalled();
+  });
+
+  it('usa el estilo de sonido elegido', () => {
+    const { player, tones } = setup({ soundStyle: 'bell', volume: 50 });
+    player.play(finish);
+    expect(tones.play).toHaveBeenCalledWith(tonesFor(finish, 'bell'), 0.5);
   });
 
   it('respeta los ajustes: sin sonido ni vibración, con voz', () => {
