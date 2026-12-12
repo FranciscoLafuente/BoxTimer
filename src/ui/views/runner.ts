@@ -6,10 +6,11 @@ import type { Plan, TimerDraft } from '../../domain/types';
 import type { MessageKey, Translate } from '../../i18n';
 import type { AppContext, View } from '../context';
 import { h, replaceChildren, setText } from '../dom';
+import { icon } from '../icons';
+import type { IconName } from '../icons';
 import { routeHash } from '../routes';
 import { clockSize, lapEntries, mainBlockStart, metaText, phaseProgress } from './runner-model';
 
-const EXIT_CONFIRM_MS = 3000;
 const VISIBLE_LAPS = 3;
 
 class RunnerView {
@@ -31,6 +32,7 @@ class RunnerView {
   private readonly progress = h('div', { class: 'progress__bar' });
   private readonly marks = h('div', { class: 'runner__marks' });
   private readonly controls = h('div', { class: 'runner__controls' });
+  private readonly markButton: HTMLButtonElement | null;
   private readonly screenWarning = h('p', {
     class: 'runner__warning',
     attrs: { role: 'alert', hidden: true },
@@ -46,6 +48,7 @@ class RunnerView {
     this.kind = draft.config.kind;
     this.plan = compilePlan(draft.config);
     this.session = ctx.createSession(this.plan);
+    this.markButton = this.buildMarkButton();
     this.element = this.buildLayout();
     this.cleanups.push(
       this.session.subscribe((snapshot) => {
@@ -81,10 +84,19 @@ class RunnerView {
     });
   }
 
+  /**
+   * El pie (vueltas/rondas y botón «+») tiene altura fija: añadir vueltas nunca
+   * desplaza el reloj. Los tipos sin marcas no tienen pie.
+   */
   private buildLayout(): HTMLElement {
+    const footer =
+      this.markButton === null
+        ? null
+        : h('div', { class: 'runner__footer' }, this.marks, this.markButton);
     return h(
       'section',
       { class: 'runner' },
+      this.screenWarning,
       h(
         'div',
         { class: 'runner__display' },
@@ -93,8 +105,9 @@ class RunnerView {
         this.meta,
         h('div', { class: 'progress', attrs: { 'aria-hidden': true } }, this.progress),
         this.sub,
+        this.controls,
       ),
-      h('div', { class: 'runner__panel' }, this.screenWarning, this.marks, this.controls),
+      footer,
     );
   }
 
@@ -180,15 +193,18 @@ class RunnerView {
   }
 
   private renderControls({ status, state }: SessionSnapshot): void {
-    const key = `${status}:${state.phase.kind === 'prepare' ? 'p' : 'm'}`;
-    if (key === this.controlsKey) {
+    // «+» solo con el tiempo corriendo (ni en pausa ni durante la preparación).
+    if (this.markButton !== null) {
+      this.markButton.hidden = status !== 'running' || state.phase.kind === 'prepare';
+    }
+    if (status === this.controlsKey) {
       return;
     }
-    this.controlsKey = key;
+    this.controlsKey = status;
     const builders = {
       ready: () => this.readyControls(),
-      running: () => this.activeControls(state.phase.kind === 'prepare'),
-      paused: () => this.activeControls(state.phase.kind === 'prepare'),
+      running: () => this.activeControls(false),
+      paused: () => this.activeControls(true),
       finished: () => this.finishedControls(),
     } as const;
     replaceChildren(this.controls, ...builders[status]());
@@ -202,12 +218,31 @@ class RunnerView {
     );
   }
 
+  /** Botón redondo con icono; el texto queda como nombre accesible. */
+  private iconButton(
+    name: IconName,
+    label: string,
+    className: string,
+    onClick: () => void,
+  ): HTMLButtonElement {
+    const button = h('button', {
+      class: `button button--control ${className}`,
+      attrs: { type: 'button', 'aria-label': label, title: label },
+      on: { click: onClick },
+    });
+    button.appendChild(icon(name));
+    return button;
+  }
+
+  /** Izquierda: salir; derecha: empezar (mismas posiciones que stop y play). */
   private readyControls(): HTMLElement[] {
     return [
-      this.button(this.t('run.begin'), 'button--primary button--huge', () => {
+      this.iconButton('back', this.t('run.close'), 'runner__left button--stop', () => {
+        this.ctx.navigate(routeHash.home);
+      }),
+      this.iconButton('play', this.t('run.begin'), 'runner__right button--primary', () => {
         this.begin();
       }),
-      this.exitButton(false),
     ];
   }
 
@@ -217,77 +252,44 @@ class RunnerView {
     this.session.start();
   }
 
-  private activeControls(inPrepare: boolean): HTMLElement[] {
-    const paused = this.session.snapshot.status === 'paused';
-    const transport = h(
-      'div',
-      { class: 'runner__row' },
-      this.plan.phases.length > 1
-        ? this.button('◀◀', 'button--round', () => {
-            this.session.skipPrevious();
-          })
-        : null,
-      this.button(
+  /** Izquierda: terminar (stop); derecha: pausa o continuar (play). */
+  private activeControls(paused: boolean): HTMLElement[] {
+    return [
+      this.iconButton('stop', this.t('run.finish'), 'runner__left button--stop', () => {
+        this.session.finish();
+      }),
+      this.iconButton(
+        paused ? 'play' : 'pause',
         this.t(paused ? 'run.resume' : 'run.pause'),
-        'button--primary button--huge',
+        'runner__right button--primary',
         () => {
           this.session.toggle();
         },
       ),
-      this.plan.phases.length > 1
-        ? this.button('▶▶', 'button--round', () => {
-            this.session.skipNext();
-          })
-        : null,
-    );
-    const mark = this.markButton(inPrepare);
-    const end = h(
-      'div',
-      { class: 'runner__row' },
-      this.button(this.t('run.finish'), '', () => {
-        this.session.finish();
-      }),
-      this.exitButton(true),
-    );
-    return [transport, mark, end].filter((item): item is HTMLElement => item !== null);
+    ];
   }
 
-  private markButton(disabled: boolean): HTMLElement | null {
+  private buildMarkButton(): HTMLButtonElement | null {
     if (this.kind !== 'amrap' && !this.usesLaps()) {
       return null;
     }
-    const label = this.kind === 'amrap' ? 'run.markRound' : 'run.markLap';
-    const button = this.button(this.t(label), 'button--accent button--huge', () => {
+    const label = this.t(this.kind === 'amrap' ? 'run.markRound' : 'run.markLap');
+    const button = this.iconButton('plus', label, 'button--accent runner__mark', () => {
       this.session.addMark();
     });
-    button.disabled = disabled;
+    button.hidden = true;
     return button;
   }
 
   private finishedControls(): HTMLElement[] {
     return [
-      this.button(this.t('run.again'), 'button--primary button--huge', () => {
+      this.button(this.t('run.close'), 'runner__left button--ghost', () => {
+        this.ctx.navigate(routeHash.home);
+      }),
+      this.button(this.t('run.again'), 'runner__right button--primary', () => {
         this.session.reset();
       }),
-      this.exitButton(false),
     ];
-  }
-
-  /** Con el entrenamiento en marcha, salir exige un segundo toque para evitar pérdidas por error. */
-  private exitButton(needsConfirmation: boolean): HTMLButtonElement {
-    let armed: ReturnType<typeof setTimeout> | undefined;
-    const button = this.button(this.t('run.close'), 'button--ghost', () => {
-      if (!needsConfirmation || armed !== undefined) {
-        this.ctx.navigate(routeHash.home);
-        return;
-      }
-      setText(button, this.t('run.confirmClose'));
-      armed = setTimeout(() => {
-        armed = undefined;
-        setText(button, this.t('run.close'));
-      }, EXIT_CONFIRM_MS);
-    });
-    return button;
   }
 
   private renderScreen(status: WakeLockStatus): void {

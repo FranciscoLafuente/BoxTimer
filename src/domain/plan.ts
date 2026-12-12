@@ -2,6 +2,7 @@ import { secondsToMs } from './time';
 import type {
   AmrapConfig,
   CountdownConfig,
+  CustomConfig,
   EmomConfig,
   ForTimeConfig,
   IntervalsConfig,
@@ -76,6 +77,25 @@ function compileIntervals(config: IntervalsConfig): Plan {
   return buildPlan(phases);
 }
 
+function compileCustom(config: CustomConfig): Plan {
+  const phases: Phase[] = [];
+  pushIfPositive(phases, 'prepare', config.prepareSec);
+  const totalSets = config.blocks.length;
+  config.blocks.forEach((block, index) => {
+    const set = index + 1;
+    for (let round = 1; round <= block.rounds; round += 1) {
+      const context = { round, totalRounds: block.rounds, set, totalSets };
+      phases.push(countdownPhase('work', block.workSec, context));
+      if (round < block.rounds) {
+        pushIfPositive(phases, 'rest', block.restSec, context);
+      } else if (set < totalSets) {
+        pushIfPositive(phases, 'setRest', block.blockRestSec, context);
+      }
+    }
+  });
+  return buildPlan(phases);
+}
+
 function compileEmom(config: EmomConfig): Plan {
   const phases: Phase[] = [];
   pushIfPositive(phases, 'prepare', config.prepareSec);
@@ -121,6 +141,7 @@ type Compilers = { [K in TimerKind]: (config: Extract<TimerConfig, { kind: K }>)
  */
 const COMPILERS: Compilers = {
   intervals: compileIntervals,
+  custom: compileCustom,
   emom: compileEmom,
   amrap: compileAmrap,
   fortime: compileForTime,

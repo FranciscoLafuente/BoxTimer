@@ -3,6 +3,11 @@ import { DEFAULT_SETTINGS, SettingsStore, parseSettings } from '../../src/applic
 import type { Settings } from '../../src/application/settings';
 
 describe('parseSettings', () => {
+  it('acepta solo estilos de sonido conocidos', () => {
+    expect(parseSettings({ soundStyle: 'boar' }).soundStyle).toBe('boar');
+    expect(parseSettings({ soundStyle: 'trumpet' }).soundStyle).toBe('beep');
+  });
+
   it('devuelve los valores por defecto ante entrada inválida', () => {
     expect(parseSettings(null)).toEqual(DEFAULT_SETTINGS);
     expect(parseSettings('x')).toEqual(DEFAULT_SETTINGS);

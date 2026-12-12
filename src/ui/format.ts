@@ -13,6 +13,11 @@ export function describeConfig(config: TimerConfig, t: Translate): string {
         rounds: config.rounds,
         sets: config.sets,
       });
+    case 'custom':
+      return t('summary.custom', {
+        blocks: config.blocks.length,
+        rounds: config.blocks.reduce((sum, block) => sum + block.rounds, 0),
+      });
     case 'emom':
       return t('summary.emom', {
         interval: formatSeconds(config.intervalSec),

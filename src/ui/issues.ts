@@ -11,6 +11,7 @@ const MESSAGE_KEYS: Record<IssueCode, MessageKey> = {
   invalidId: 'error.invalidShape',
   invalidDate: 'error.invalidShape',
   tooManyIntervals: 'error.tooManyIntervals',
+  tooManyBlocks: 'error.tooManyBlocks',
   tooLong: 'error.tooLong',
 };
 

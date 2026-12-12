@@ -1,4 +1,10 @@
-import type { LanguagePreference, Settings, ThemePreference } from '../../application/settings';
+import { SOUND_STYLES } from '../../application/settings';
+import type {
+  LanguagePreference,
+  Settings,
+  SoundStyle,
+  ThemePreference,
+} from '../../application/settings';
 import type { MessageKey, Translate } from '../../i18n';
 import type { AppContext, View } from '../context';
 import { h } from '../dom';
@@ -16,6 +22,9 @@ const LANGUAGE_OPTIONS: readonly Option<LanguagePreference>[] = [
   ['es', 'language.es'],
   ['en', 'language.en'],
 ];
+const SOUND_OPTIONS: readonly Option<SoundStyle>[] = SOUND_STYLES.map(
+  (style) => [style, `sound.${style}` satisfies MessageKey] as const,
+);
 const COUNTDOWN_SECONDS = [0, 3, 5, 10] as const;
 
 class SettingsView {
@@ -70,6 +79,11 @@ class SettingsView {
       ),
       this.toggle('settings.sound', s.sound, (sound) => {
         this.patch({ sound });
+      }),
+      this.select('settings.soundStyle', SOUND_OPTIONS, s.soundStyle, (soundStyle) => {
+        this.patch({ soundStyle });
+        // Al elegir un sonido se oye al momento, para comparar sin buscar el botón de prueba.
+        this.ctx.previewSound();
       }),
       this.volume(s.volume),
       this.toggle('settings.voice', s.voice, (voice) => {

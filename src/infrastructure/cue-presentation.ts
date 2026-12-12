@@ -1,42 +1,33 @@
+import type { SoundStyle } from '../application/settings';
 import type { Cue } from '../domain/cues';
 import type { MessageKey, Translate } from '../i18n';
+import { SOUND_SETS, tone } from './sound-styles';
+import type { Tone } from './sound-styles';
+
+export type { Tone } from './sound-styles';
 
 /** Cómo se presenta cada aviso: tonos, vibración y texto hablado. Funciones puras. */
 
-export interface Tone {
-  readonly frequencyHz: number;
-  readonly durationMs: number;
-  /** Retardo desde el inicio del aviso. */
-  readonly delayMs: number;
-}
-
-const tone = (frequencyHz: number, durationMs: number, delayMs = 0): Tone => ({
-  frequencyHz,
-  durationMs,
-  delayMs,
-});
-
+/** La cuenta atrás y la preparación siempre usan pitidos cortos, sea cual sea el estilo. */
 const TICK = [tone(880, 120)];
-const START_ACTIVE = [tone(1320, 380)];
-const START_REST = [tone(660, 320)];
 const START_PREPARE = [tone(990, 160)];
-const FINISH = [tone(660, 180), tone(880, 180, 230), tone(1320, 520, 460)];
 
-export function tonesFor(cue: Cue): readonly Tone[] {
+export function tonesFor(cue: Cue, style: SoundStyle = 'beep'): readonly Tone[] {
+  const sounds = SOUND_SETS[style];
   switch (cue.type) {
     case 'countdownTick':
       return TICK;
     case 'finish':
-      return FINISH;
+      return sounds.finish;
     case 'phaseStart':
       switch (cue.phase.kind) {
         case 'work':
         case 'timer':
-          return START_ACTIVE;
+          return sounds.start;
         case 'prepare':
           return START_PREPARE;
         default:
-          return START_REST;
+          return sounds.rest;
       }
   }
 }

@@ -75,12 +75,14 @@ test('flujo completo: tipo, validación, ejecución, pausa y salida', async ({ p
   await expect(page.locator('.runner__clock')).toHaveText(frozen ?? '');
   await page.getByRole('button', { name: 'Continuar' }).click();
 
-  await page.getByRole('button', { name: '▶▶' }).click();
-  await expect(page.locator('.runner')).toHaveAttribute('data-phase', 'work');
-  await expect(page.locator('.runner__meta')).toHaveText('Ronda 1 de 8');
+  // En marcha solo hay stop y pausa: ni flechas para saltar fases ni «Salir».
+  await expect(page.locator('.runner__controls button')).toHaveCount(2);
+  await expect(page.getByRole('button', { name: '▶▶' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Salir' })).toHaveCount(0);
 
+  await page.getByRole('button', { name: 'Terminar' }).click();
+  await expect(page.locator('.runner__phase')).toHaveText('¡Terminado!');
   await page.getByRole('button', { name: 'Salir' }).click();
-  await page.getByRole('button', { name: 'Confirmar salida' }).click();
   await expect(page.getByRole('heading', { name: 'BoxTimer' })).toBeVisible();
   expect(problems).toEqual([]);
 });
@@ -157,8 +159,8 @@ test('AMRAP cuenta rondas y el cronómetro registra vueltas y termina', async ({
   await page.goto('/#/nuevo/amrap');
   await page.getByRole('button', { name: 'Empezar' }).click();
   await page.getByRole('button', { name: 'Empezar' }).click();
-  // Durante la preparación todavía no se pueden contar rondas.
-  await expect(page.getByRole('button', { name: '+1 ronda' })).toBeDisabled();
+  // Durante la preparación todavía no se pueden contar rondas: el «+» no se ve.
+  await expect(page.getByRole('button', { name: '+1 ronda' })).toBeHidden();
   await expect(page.locator('.runner__rounds')).toHaveText('Rondas: 0');
 
   // El cronómetro no tiene parámetros: la pastilla abre directamente la pantalla de ejecución.
@@ -170,6 +172,73 @@ test('AMRAP cuenta rondas y el cronómetro registra vueltas y termina', async ({
   await expect(page.locator('.runner__lap').first()).toContainText('Vuelta 1');
   await page.getByRole('button', { name: 'Terminar' }).click();
   await expect(page.locator('.runner__phase')).toHaveText('¡Terminado!');
+});
+
+test('stop a la izquierda y play a la derecha; «+» abajo a la derecha y las vueltas no mueven el reloj', async ({
+  page,
+}) => {
+  await stubWakeLock(page, 'granted');
+  const boxes = (): Promise<Record<'clock' | 'stop' | 'play' | 'mark', DOMRect>> =>
+    page.evaluate(() => {
+      const box = (selector: string): DOMRect => {
+        const element = document.querySelector(selector);
+        if (element === null) {
+          throw new Error(`No existe ${selector}`);
+        }
+        return element.getBoundingClientRect().toJSON() as DOMRect;
+      };
+      return {
+        clock: box('.runner__clock'),
+        stop: box('.runner__controls button:first-child'),
+        play: box('.runner__controls button:last-child'),
+        mark: box('.runner__mark'),
+      };
+    });
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Cronómetro', exact: true }).click();
+    await page.getByRole('button', { name: 'Empezar' }).click();
+    await expect(page.getByRole('button', { name: 'Vuelta' })).toBeVisible();
+    const before = await boxes();
+    expect(before.stop.right).toBeLessThan(before.play.left);
+    expect(before.mark.right).toBeGreaterThan(viewport.width - 100);
+    expect(before.mark.bottom).toBeGreaterThan(viewport.height - 100);
+    if (viewport.width > viewport.height) {
+      // Horizontal: stop y play en las esquinas superiores.
+      expect(before.stop.left).toBeLessThan(40);
+      expect(before.play.right).toBeGreaterThan(viewport.width - 40);
+      expect(before.play.top).toBeLessThan(40);
+    } else {
+      // Vertical: bajo el reloj.
+      expect(before.stop.top).toBeGreaterThan(before.clock.bottom);
+    }
+    for (let lap = 0; lap < 4; lap += 1) {
+      await page.getByRole('button', { name: 'Vuelta' }).click();
+    }
+    await expect(page.locator('.runner__lap')).toHaveCount(3);
+    const after = await boxes();
+    expect(after.clock.top).toBe(before.clock.top);
+    await page.getByRole('button', { name: 'Pausa' }).click();
+    await expect(page.getByRole('button', { name: 'Vuelta' })).toBeHidden();
+  }
+});
+
+test('intervalos personalizados: desde Intervalos, con series distintas', async ({ page }) => {
+  await page.goto('/#/nuevo/intervals');
+  await expect(page.locator('.block')).toHaveCount(0);
+  await page.getByRole('button', { name: /Personalizar series/ }).click();
+  await expect(page.locator('.block')).toHaveCount(3);
+  await expect(page.locator('.editor__total')).toHaveText('21:10');
+  await page.getByRole('button', { name: /Añadir serie/ }).click();
+  await expect(page.locator('.block')).toHaveCount(4);
+  await page.getByRole('button', { name: 'Quitar serie 4' }).click();
+  await page.getByRole('button', { name: 'Empezar' }).click();
+  await page.getByRole('button', { name: 'Empezar' }).click();
+  await expect(page.locator('.runner__sub')).toContainText('Quedan');
 });
 
 const VIEWPORTS = [

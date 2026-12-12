@@ -117,3 +117,37 @@ describe('buildPlan', () => {
     );
   });
 });
+
+describe('compilePlan - custom', () => {
+  const config = {
+    kind: 'custom',
+    prepareSec: 0,
+    blocks: [
+      { rounds: 2, workSec: 40, restSec: 10, blockRestSec: 30 },
+      { rounds: 2, workSec: 60, restSec: 0, blockRestSec: 40 },
+      { rounds: 1, workSec: 90, restSec: 10, blockRestSec: 99 },
+    ],
+  } as const;
+
+  it('encadena series distintas con su descanso entre ellas e ignora el del final', () => {
+    const plan = compilePlan(config);
+    expect(plan.phases.map((phase) => [phase.kind, phase.durationMs])).toEqual([
+      ['work', 40_000],
+      ['rest', 10_000],
+      ['work', 40_000],
+      ['setRest', 30_000],
+      ['work', 60_000],
+      ['work', 60_000],
+      ['setRest', 40_000],
+      ['work', 90_000],
+    ]);
+    expect(plan.totalMs).toBe((40 + 10 + 40 + 30 + 60 + 60 + 40 + 90) * 1000);
+  });
+
+  it('numera rondas dentro de cada serie y series sobre el total', () => {
+    const work = compilePlan(config).phases.filter((phase) => phase.kind === 'work');
+    expect(
+      work.map((phase) => `${phase.round}/${phase.totalRounds}·${phase.set}/${phase.totalSets}`),
+    ).toEqual(['1/2·1/3', '2/2·1/3', '1/2·2/3', '2/2·2/3', '1/1·3/3']);
+  });
+});

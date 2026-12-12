@@ -67,7 +67,8 @@ export default defineConfig({
         lang: 'es',
         start_url: base,
         scope: base,
-        display: 'standalone',
+        // Pantalla completa: Android oculta la barra de estado y la de gestos al abrir la app instalada.
+        display: 'fullscreen',
         orientation: 'any',
         background_color: THEME_COLOR,
         theme_color: THEME_COLOR,

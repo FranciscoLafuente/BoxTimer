@@ -3,9 +3,14 @@ import type { SettingsRepository } from './ports';
 
 export type ThemePreference = 'auto' | 'dark' | 'light';
 export type LanguagePreference = 'auto' | Locale;
+export type SoundStyle = 'beep' | 'bell' | 'shipHorn' | 'buzzer' | 'boar';
+
+export const SOUND_STYLES: readonly SoundStyle[] = ['beep', 'bell', 'shipHorn', 'buzzer', 'boar'];
 
 export interface Settings {
   readonly sound: boolean;
+  /** Sonido de inicio de fase y de final (los pitidos de cuenta atrás no cambian). */
+  readonly soundStyle: SoundStyle;
   /** Volumen 0..100. */
   readonly volume: number;
   readonly voice: boolean;
@@ -18,6 +23,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   sound: true,
+  soundStyle: 'beep',
   volume: 80,
   voice: false,
   vibration: true,
@@ -51,6 +57,7 @@ export function parseSettings(input: unknown): Settings {
   const d = DEFAULT_SETTINGS;
   return {
     sound: boolOr(read('sound'), d.sound),
+    soundStyle: oneOf(read('soundStyle'), SOUND_STYLES, d.soundStyle),
     volume: intInRange(read('volume'), 0, 100, d.volume),
     voice: boolOr(read('voice'), d.voice),
     vibration: boolOr(read('vibration'), d.vibration),

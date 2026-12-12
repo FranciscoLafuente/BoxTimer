@@ -69,7 +69,7 @@ export class DeviceCuePlayer implements CueSink {
   play(cue: Cue): void {
     const settings = this.deps.settings();
     if (settings.sound) {
-      this.deps.tones.play(tonesFor(cue), settings.volume / 100);
+      this.deps.tones.play(tonesFor(cue, settings.soundStyle), settings.volume / 100);
     }
     if (settings.vibration) {
       this.deps.vibration.vibrate(vibrationFor(cue));

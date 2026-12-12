@@ -84,7 +84,8 @@ class HomeView {
   }
 
   private kindButtons(): HTMLElement {
-    const buttons = TIMER_KINDS.map((kind) =>
+    // Los intervalos personalizados se abren desde el editor de Intervalos.
+    const buttons = TIMER_KINDS.filter((kind) => kind !== 'custom').map((kind) =>
       h(
         'button',
         {

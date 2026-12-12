@@ -2,18 +2,19 @@ import { InvalidTimerError, LibraryFullError } from '../../application/library';
 import { compilePlan } from '../../domain/plan';
 import { defaultConfig } from '../../domain/presets';
 import { formatClock } from '../../domain/time';
-import type { TimerConfig, TimerKind } from '../../domain/types';
+import type { IntervalBlock, TimerConfig, TimerKind } from '../../domain/types';
 import { MAX_NAME_LENGTH, parseTimerDraft } from '../../domain/validation';
 import type { ValidationIssue } from '../../domain/validation';
 import type { MessageKey, Translate } from '../../i18n';
 import type { AppContext, View } from '../context';
-import { countField, durationField, textField } from '../components/fields';
+import { textField } from '../components/fields';
 import type { Field } from '../components/fields';
 import { h, setText } from '../dom';
 import { describeIssue } from '../issues';
 import { routeHash } from '../routes';
 import type { Route } from '../routes';
-import { EDITOR_FIELDS, ruleFor } from './editor-fields';
+import { BlocksEditor } from './blocks-editor';
+import { EDITOR_FIELDS, ruleFor, specField } from './editor-fields';
 import type { FieldSpec } from './editor-fields';
 
 export type EditorRoute = Extract<Route, { name: 'new' | 'edit' }>;
@@ -71,6 +72,7 @@ class EditorForm {
   private name: string;
   private id: string | undefined;
   private readonly values: Record<string, number>;
+  private readonly blocks: BlocksEditor | null;
 
   constructor(
     private readonly ctx: AppContext,
@@ -94,6 +96,7 @@ class EditorForm {
       },
     });
     EDITOR_FIELDS[this.kind].forEach((spec) => this.fields.set(spec.key, this.buildField(spec)));
+    this.blocks = this.buildBlocks(initial.config);
     this.startButton = this.actionButton('editor.start', 'button button--primary', () => {
       this.start();
     });
@@ -129,6 +132,47 @@ class EditorForm {
     );
   }
 
+  private buildBlocks(config: TimerConfig): BlocksEditor | null {
+    if (config.kind !== 'custom') {
+      return null;
+    }
+    return new BlocksEditor(
+      this.t,
+      config.blocks,
+      (request) => specField(this.t, request),
+      () => {
+        this.refresh();
+      },
+    );
+  }
+
+  /** Acceso discreto al modo personalizado, sin recargar el editor sencillo de Intervalos. */
+  private customizeButton(): HTMLElement | null {
+    if (this.kind !== 'intervals') {
+      return null;
+    }
+    return h(
+      'button',
+      {
+        class: 'button button--ghost editor__customize',
+        attrs: { type: 'button' },
+        on: {
+          click: () => {
+            this.ctx.navigate(routeHash.newTimer('custom'));
+          },
+        },
+      },
+      `${this.t('editor.customize')} →`,
+    );
+  }
+
+  /** Desde un personalizado nuevo se vuelve a Intervalos, de donde se llegó. */
+  private backTarget(): string {
+    return this.kind === 'custom' && this.id === undefined
+      ? routeHash.newTimer('intervals')
+      : routeHash.home;
+  }
+
   private buildLayout(title: string): HTMLElement {
     const back = h(
       'button',
@@ -137,7 +181,7 @@ class EditorForm {
         attrs: { type: 'button', 'aria-label': this.t('editor.back') },
         on: {
           click: () => {
-            this.ctx.navigate(routeHash.home);
+            this.ctx.navigate(this.backTarget());
           },
         },
       },
@@ -154,6 +198,8 @@ class EditorForm {
         h('h1', { class: 'view__title sr-only', attrs: { tabindex: -1 } }, title),
       ),
       ...[...this.fields.values()].map((field) => field.element),
+      this.blocks?.element,
+      this.customizeButton(),
       this.generalError,
       h('div', { class: 'actions' }, this.startButton, this.saveButton),
       this.savePanel,
@@ -162,30 +208,15 @@ class EditorForm {
   }
 
   private buildField(spec: FieldSpec): Field {
-    const rule = ruleFor(this.kind, spec.key);
-    const base = { id: `field-${spec.key}`, label: this.t(spec.labelKey) };
-    const value = this.values[spec.key] ?? 0;
-    const onChange = (next: number): void => {
-      this.values[spec.key] = next;
-      this.refresh();
-    };
-    if (spec.type === 'duration') {
-      return durationField({
-        ...base,
-        seconds: value,
-        minutesLabel: this.t('editor.minutes'),
-        secondsLabel: this.t('editor.seconds'),
-        onChange,
-      });
-    }
-    return countField({
-      ...base,
-      value,
-      min: rule.min,
-      max: rule.max,
-      decreaseLabel: this.t('editor.decrease'),
-      increaseLabel: this.t('editor.increase'),
-      onChange,
+    return specField(this.t, {
+      spec,
+      id: `field-${spec.key}`,
+      value: this.values[spec.key] ?? 0,
+      rule: ruleFor(this.kind, spec.key),
+      onChange: (next) => {
+        this.values[spec.key] = next;
+        this.refresh();
+      },
     });
   }
 
@@ -194,7 +225,9 @@ class EditorForm {
    * el valor de partida, así que editar un temporizador antiguo no los pierde.
    */
   private draft(name: string = this.name): ReturnType<typeof parseTimerDraft> {
-    return parseTimerDraft({ name, config: { ...this.baseConfig, ...this.values } });
+    const blocks: { blocks?: IntervalBlock[] } =
+      this.blocks === null ? {} : { blocks: this.blocks.value };
+    return parseTimerDraft({ name, config: { ...this.baseConfig, ...this.values, ...blocks } });
   }
 
   /** Para empezar sin guardar, el nombre es irrelevante: se usa el del tipo si falta. */
@@ -231,8 +264,11 @@ class EditorForm {
       field.setError(null);
     });
     const general: string[] = [];
-    issues.forEach((issue) => {
-      const message = describeIssue(issue, this.t, issue.field.endsWith('Sec'));
+    const describe = (issue: ValidationIssue): string =>
+      describeIssue(issue, this.t, issue.field.endsWith('Sec'));
+    const rest = this.blocks === null ? issues : this.blocks.showIssues(issues, describe);
+    rest.forEach((issue) => {
+      const message = describe(issue);
       const target = issue.field === 'name' ? this.nameField : this.fields.get(issue.field);
       if (target === undefined) {
         general.push(message);

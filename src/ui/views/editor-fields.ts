@@ -1,6 +1,8 @@
 import type { TimerKind } from '../../domain/types';
-import { FIELD_RULES } from '../../domain/validation';
-import type { MessageKey } from '../../i18n';
+import { BLOCK_RULES, FIELD_RULES } from '../../domain/validation';
+import type { MessageKey, Translate } from '../../i18n';
+import { countField, durationField } from '../components/fields';
+import type { Field } from '../components/fields';
 
 export interface FieldSpec {
   readonly key: string;
@@ -29,6 +31,7 @@ export const EDITOR_FIELDS: Record<TimerKind, readonly FieldSpec[]> = {
     count('sets', 'field.sets'),
     duration('setRestSec', 'field.setRestSec'),
   ],
+  custom: [duration('prepareSec', 'field.prepareSec')],
   emom: [
     duration('prepareSec', 'field.prepareSec'),
     duration('intervalSec', 'field.intervalSec'),
@@ -40,6 +43,23 @@ export const EDITOR_FIELDS: Record<TimerKind, readonly FieldSpec[]> = {
   stopwatch: [],
 };
 
+/** Campos de cada serie de los intervalos personalizados (límites en BLOCK_RULES). */
+export const BLOCK_FIELDS: readonly FieldSpec[] = [
+  count('rounds', 'field.rounds'),
+  duration('workSec', 'field.workSec'),
+  duration('restSec', 'field.restSec'),
+  duration('blockRestSec', 'field.blockRestSec'),
+];
+
+export function blockRuleFor(key: string): { min: number; max: number } {
+  const rules: Record<string, { min: number; max: number }> = BLOCK_RULES;
+  const rule = rules[key];
+  if (rule === undefined) {
+    throw new Error(`Campo de serie sin regla de validación: ${key}`);
+  }
+  return rule;
+}
+
 export function ruleFor(kind: TimerKind, key: string): { min: number; max: number } {
   const rules: Record<string, { min: number; max: number }> = FIELD_RULES[kind];
   const rule = rules[key];
@@ -47,4 +67,36 @@ export function ruleFor(kind: TimerKind, key: string): { min: number; max: numbe
     throw new Error(`Campo sin regla de validación: ${kind}.${key}`);
   }
   return rule;
+}
+
+export interface SpecFieldRequest {
+  readonly spec: FieldSpec;
+  readonly id: string;
+  readonly value: number;
+  readonly rule: { min: number; max: number };
+  readonly onChange: (value: number) => void;
+}
+
+/** Crea el control adecuado (duración o contador) para un campo del editor. */
+export function specField(t: Translate, request: SpecFieldRequest): Field {
+  const { spec, id, value, rule, onChange } = request;
+  const base = { id, label: t(spec.labelKey) };
+  if (spec.type === 'duration') {
+    return durationField({
+      ...base,
+      seconds: value,
+      minutesLabel: t('editor.minutes'),
+      secondsLabel: t('editor.seconds'),
+      onChange,
+    });
+  }
+  return countField({
+    ...base,
+    value,
+    min: rule.min,
+    max: rule.max,
+    decreaseLabel: t('editor.decrease'),
+    increaseLabel: t('editor.increase'),
+    onChange,
+  });
 }
