@@ -8,6 +8,7 @@ import type { ValidationIssue } from '../../domain/validation';
 import type { MessageKey, Translate } from '../../i18n';
 import type { AppContext, View } from '../context';
 import { textField } from '../components/fields';
+import { backButton } from '../components/icon-button';
 import type { Field } from '../components/fields';
 import { h, setText } from '../dom';
 import { describeIssue } from '../issues';
@@ -174,25 +175,19 @@ class EditorForm {
   }
 
   private buildLayout(title: string): HTMLElement {
-    const back = h(
-      'button',
-      {
-        class: 'button button--ghost button--icon editor__back',
-        attrs: { type: 'button', 'aria-label': this.t('editor.back') },
-        on: {
-          click: () => {
-            this.ctx.navigate(this.backTarget());
-          },
-        },
+    const back = backButton(
+      this.t('editor.back'),
+      () => {
+        this.ctx.navigate(this.backTarget());
       },
-      '←',
+      'editor__back',
     );
     return h(
       'section',
       { class: 'view editor' },
       h(
         'header',
-        { class: 'view__header editor__header' },
+        { class: 'view__header view__bar' },
         back,
         this.total,
         h('h1', { class: 'view__title sr-only', attrs: { tabindex: -1 } }, title),

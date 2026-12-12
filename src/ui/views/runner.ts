@@ -6,8 +6,7 @@ import type { Plan, TimerDraft } from '../../domain/types';
 import type { MessageKey, Translate } from '../../i18n';
 import type { AppContext, View } from '../context';
 import { h, replaceChildren, setText } from '../dom';
-import { icon } from '../icons';
-import type { IconName } from '../icons';
+import { backButton, iconButton } from '../components/icon-button';
 import { routeHash } from '../routes';
 import { clockSize, lapEntries, mainBlockStart, metaText, phaseProgress } from './runner-model';
 
@@ -218,29 +217,11 @@ class RunnerView {
     );
   }
 
-  /** Botón redondo con icono; el texto queda como nombre accesible. */
-  private iconButton(
-    name: IconName,
-    label: string,
-    className: string,
-    onClick: () => void,
-  ): HTMLButtonElement {
-    const button = h('button', {
-      class: `button button--control ${className}`,
-      attrs: { type: 'button', 'aria-label': label, title: label },
-      on: { click: onClick },
-    });
-    button.appendChild(icon(name));
-    return button;
-  }
-
   /** Izquierda: salir; derecha: empezar (mismas posiciones que stop y play). */
   private readyControls(): HTMLElement[] {
     return [
-      this.iconButton('back', this.t('run.close'), 'runner__left button--stop', () => {
-        this.ctx.navigate(routeHash.home);
-      }),
-      this.iconButton('play', this.t('run.begin'), 'runner__right button--primary', () => {
+      this.exitButton(),
+      iconButton('play', this.t('run.begin'), 'runner__right button--primary', () => {
         this.begin();
       }),
     ];
@@ -255,10 +236,10 @@ class RunnerView {
   /** Izquierda: terminar (stop); derecha: pausa o continuar (play). */
   private activeControls(paused: boolean): HTMLElement[] {
     return [
-      this.iconButton('stop', this.t('run.finish'), 'runner__left button--stop', () => {
+      iconButton('stop', this.t('run.finish'), 'runner__left button--stop', () => {
         this.session.finish();
       }),
-      this.iconButton(
+      iconButton(
         paused ? 'play' : 'pause',
         this.t(paused ? 'run.resume' : 'run.pause'),
         'runner__right button--primary',
@@ -274,7 +255,7 @@ class RunnerView {
       return null;
     }
     const label = this.t(this.kind === 'amrap' ? 'run.markRound' : 'run.markLap');
-    const button = this.iconButton('plus', label, 'button--accent runner__mark', () => {
+    const button = iconButton('plus', label, 'button--accent runner__mark', () => {
       this.session.addMark();
     });
     button.hidden = true;
@@ -283,13 +264,22 @@ class RunnerView {
 
   private finishedControls(): HTMLElement[] {
     return [
-      this.button(this.t('run.close'), 'runner__left button--ghost', () => {
-        this.ctx.navigate(routeHash.home);
-      }),
+      this.exitButton(),
       this.button(this.t('run.again'), 'runner__right button--primary', () => {
         this.session.reset();
       }),
     ];
+  }
+
+  /** El mismo botón de volver que en el resto de pantallas, a mayor tamaño. */
+  private exitButton(): HTMLButtonElement {
+    return backButton(
+      this.t('run.close'),
+      () => {
+        this.ctx.navigate(routeHash.home);
+      },
+      'runner__left button--stop',
+    );
   }
 
   private renderScreen(status: WakeLockStatus): void {

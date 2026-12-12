@@ -53,6 +53,7 @@ export const en: Messages = {
   'editor.block': 'Set {n}',
   'editor.addBlock': 'Add set',
   'editor.removeBlock': 'Remove set {n}',
+  'editor.duplicateBlock': 'Duplicate set {n}',
   'editor.minutes': 'min',
   'editor.seconds': 'sec',
   'editor.increase': 'Increase',

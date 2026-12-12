@@ -185,6 +185,30 @@ p {
   border-radius: 50%;
 }
 
+/* Botón redondo con icono (volver, play, stop, +…); cada pantalla ajusta su tamaño. */
+.button--control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.button--control .icon {
+  width: 55%;
+  height: 55%;
+}
+
+.button--back {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
+}
+
 .button--huge {
   min-height: 4.5rem;
   font-size: 1.5rem;
@@ -392,16 +416,21 @@ p {
 }
 
 /* Flecha de volver y duración total comparten una sola línea; la duración queda centrada. */
-.editor__header {
+/* Cabecera con botón de volver a la izquierda y contenido centrado (editor, ajustes). */
+.view__bar {
   display: grid;
   grid-template-columns: var(--tap) 1fr var(--tap);
   align-items: center;
   gap: 0.5rem;
 }
 
-.editor__back {
+.view__bar > .button--back {
   grid-column: 1;
-  border-color: transparent;
+}
+
+.view__bar > .view__title:not(.sr-only) {
+  grid-column: 2;
+  text-align: center;
 }
 
 .editor__total {
@@ -467,12 +496,27 @@ p {
 
 .block__title {
   grid-column: 2;
+  grid-row: 1;
   font-size: 1.1rem;
   text-align: center;
 }
 
+.block__duplicate {
+  grid-column: 1;
+  grid-row: 1;
+}
+
 .block__remove {
   grid-column: 3;
+  grid-row: 1;
+}
+
+.block__duplicate,
+.block__remove {
+  width: 2.5rem;
+  height: 2.5rem;
+  justify-self: center;
+  background: transparent;
   border-color: transparent;
 }
 
@@ -700,14 +744,8 @@ body:has(.runner) #app {
 }
 
 .runner .button--control {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   width: 5rem;
   height: 5rem;
-  min-height: 0;
-  padding: 0;
-  border-radius: 50%;
 }
 
 .runner .button--control .icon {

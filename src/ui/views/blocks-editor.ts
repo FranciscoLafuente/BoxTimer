@@ -3,6 +3,7 @@ import { MAX_BLOCKS } from '../../domain/validation';
 import type { ValidationIssue } from '../../domain/validation';
 import type { Translate } from '../../i18n';
 import type { Field } from '../components/fields';
+import { iconButton } from '../components/icon-button';
 import { h, replaceChildren } from '../dom';
 import { BLOCK_FIELDS, blockRuleFor } from './editor-fields';
 import type { SpecFieldRequest } from './editor-fields';
@@ -84,22 +85,22 @@ export class BlocksEditor {
   private card(block: BlockValues, index: number): HTMLElement {
     const n = index + 1;
     const isLast = index === this.blocks.length - 1;
+    const duplicate = iconButton(
+      'duplicate',
+      this.t('editor.duplicateBlock', { n }),
+      'block__duplicate',
+      () => {
+        this.blocks.splice(index + 1, 0, { ...block });
+        this.changed();
+      },
+    );
+    duplicate.disabled = this.blocks.length >= MAX_BLOCKS;
     const remove =
       this.blocks.length > 1
-        ? h(
-            'button',
-            {
-              class: 'button button--ghost button--icon block__remove',
-              attrs: { type: 'button', 'aria-label': this.t('editor.removeBlock', { n }) },
-              on: {
-                click: () => {
-                  this.blocks.splice(index, 1);
-                  this.changed();
-                },
-              },
-            },
-            '×',
-          )
+        ? iconButton('close', this.t('editor.removeBlock', { n }), 'block__remove', () => {
+            this.blocks.splice(index, 1);
+            this.changed();
+          })
         : null;
     const specs = BLOCK_FIELDS.filter((spec) => !(isLast && spec.key === 'blockRestSec'));
     const fields = specs.map((spec) => {
@@ -123,6 +124,7 @@ export class BlocksEditor {
       h(
         'header',
         { class: 'block__header' },
+        duplicate,
         h('h2', { class: 'block__title' }, this.t('editor.block', { n })),
         remove,
       ),
