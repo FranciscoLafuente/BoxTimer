@@ -3,7 +3,6 @@ import type { Messages } from './es';
 /** Para añadir otro idioma: copiar este archivo, traducir y registrarlo en `index.ts`. */
 export const en: Messages = {
   'home.title': 'BoxTimer',
-  'home.new': 'New timer',
   'home.saved': 'My timers',
   'home.empty': 'You have no saved timers yet.',
   'home.settings': 'Settings',

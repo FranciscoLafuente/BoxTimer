@@ -1,7 +1,6 @@
 /** Idioma de referencia: define el conjunto de claves que deben tener todos los demás. */
 export const es = {
   'home.title': 'BoxTimer',
-  'home.new': 'Nuevo temporizador',
   'home.saved': 'Mis temporizadores',
   'home.empty': 'Aún no tienes temporizadores guardados.',
   'home.settings': 'Ajustes',

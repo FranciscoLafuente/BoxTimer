@@ -47,6 +47,7 @@ describe('vista de inicio', () => {
     expect(new Set(pills.map((pill) => pill.className)).size).toBe(pills.length);
     expect(view.element.querySelector('.tile__desc, .chip')).toBeNull();
     expect(view.element.textContent).not.toContain('Plantillas');
+    expect(view.element.textContent).not.toContain('Nuevo temporizador');
     expect(view.element.textContent).toContain('Aún no tienes temporizadores guardados');
   });
 
@@ -116,6 +117,17 @@ describe('vista del editor', () => {
     button(view.element, 'Empezar').click();
     expect(env.ctx.pendingRun?.config).toMatchObject({ kind: 'intervals', rounds: 2 });
     expect(env.navigations.at(-1)).toBe('#/ejecutar');
+  });
+
+  it('muestra la duración total arriba y sin títulos visibles de «Nuevo temporizador» ni del tipo', async () => {
+    const view = (await createEditorView(env.ctx, { name: 'new', kind: 'emom' }))!;
+    const children = [...view.element.children];
+    expect(children[1]?.className).toBe('editor__total');
+    expect(children[1]?.textContent).toBe('Duración total: 10:10');
+    expect(children[2]?.querySelector('#timer-name')).not.toBeNull();
+    expect(view.element.querySelector('.editor__kind')).toBeNull();
+    const title = view.element.querySelector('h1')!;
+    expect(title.className).toContain('sr-only');
   });
 
   it('guarda y luego actualiza el mismo temporizador', async () => {

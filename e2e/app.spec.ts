@@ -85,6 +85,49 @@ test('flujo completo: tipo, validación, ejecución, pausa y salida', async ({ p
   expect(problems).toEqual([]);
 });
 
+test.describe('con el sistema en modo claro', () => {
+  test.use({ colorScheme: 'light' });
+
+  test('inicio y editor se ven en oscuro, centrados y con la duración arriba', async ({ page }) => {
+    const background = (): Promise<string> =>
+      page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    await page.goto('/');
+    expect(await background()).toBe('rgb(11, 15, 20)');
+    await expect(page.getByText('Nuevo temporizador')).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Intervalos', exact: true }).click();
+    expect(await background()).toBe('rgb(11, 15, 20)');
+    // El título sigue en el DOM para lectores de pantalla, pero no ocupa espacio visible.
+    const heading = await page.locator('h1.sr-only').boundingBox();
+    expect(heading?.width).toBeLessThanOrEqual(1);
+    expect(heading?.height).toBeLessThanOrEqual(1);
+    await expect(page.locator('.editor__total')).toHaveText('Duración total: 3:40');
+
+    const geometry = await page.evaluate(() => {
+      const box = (selector: string): DOMRect => {
+        const element = document.querySelector(selector);
+        if (element === null) {
+          throw new Error(`No existe ${selector}`);
+        }
+        return element.getBoundingClientRect();
+      };
+      const total = box('.editor__total');
+      const field = box('.editor .field');
+      return {
+        viewport: window.innerWidth,
+        fieldWidth: field.width,
+        fieldCenter: field.left + field.width / 2,
+        totalCenter: total.left + total.width / 2,
+        totalAboveFields: total.bottom <= field.top,
+      };
+    });
+    expect(geometry.fieldWidth).toBeLessThanOrEqual(19 * 16 + 1);
+    expect(Math.abs(geometry.fieldCenter - geometry.viewport / 2)).toBeLessThan(2);
+    expect(Math.abs(geometry.totalCenter - geometry.viewport / 2)).toBeLessThan(2);
+    expect(geometry.totalAboveFields).toBe(true);
+  });
+});
+
 test('avisa en pantalla si no se puede mantener la pantalla encendida', async ({ page }) => {
   for (const mode of ['denied', 'unsupported'] as const) {
     await stubWakeLock(page, mode);

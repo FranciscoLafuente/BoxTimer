@@ -68,16 +68,16 @@ class HomeView {
         settings,
       ),
       this.banner,
-      this.section('home.new', this.kindButtons(), 'section section--center'),
+      this.kindButtons(),
       this.section('home.saved', this.savedList),
       this.status,
     );
   }
 
-  private section(titleKey: MessageKey, content: HTMLElement, className = 'section'): HTMLElement {
+  private section(titleKey: MessageKey, content: HTMLElement): HTMLElement {
     return h(
       'section',
-      { class: className },
+      { class: 'section' },
       h('h2', { class: 'section__title' }, this.t(titleKey)),
       content,
     );
