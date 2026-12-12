@@ -7,6 +7,7 @@ import type {
 } from '../../application/settings';
 import type { MessageKey, Translate } from '../../i18n';
 import type { AppContext, View } from '../context';
+import { backButton } from '../components/icon-button';
 import { h } from '../dom';
 import { routeHash } from '../routes';
 
@@ -42,19 +43,9 @@ class SettingsView {
 
   private buildLayout(): HTMLElement {
     const s = this.ctx.settings.value;
-    const back = h(
-      'button',
-      {
-        class: 'button button--ghost',
-        attrs: { type: 'button' },
-        on: {
-          click: () => {
-            this.ctx.navigate(routeHash.home);
-          },
-        },
-      },
-      `← ${this.t('editor.back')}`,
-    );
+    const back = backButton(this.t('editor.back'), () => {
+      this.ctx.navigate(routeHash.home);
+    });
     const test = h(
       'button',
       {
@@ -73,7 +64,7 @@ class SettingsView {
       { class: 'view settings' },
       h(
         'header',
-        { class: 'view__header' },
+        { class: 'view__header view__bar' },
         back,
         h('h1', { class: 'view__title', attrs: { tabindex: -1 } }, this.t('settings.title')),
       ),

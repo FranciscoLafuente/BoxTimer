@@ -123,7 +123,8 @@ describe('vista del editor', () => {
     const view = (await createEditorView(env.ctx, { name: 'new', kind: 'emom' }))!;
     const header = view.element.children[0]!;
     const back = header.querySelector<HTMLButtonElement>('.editor__back')!;
-    expect(back.textContent).toBe('←');
+    expect(back.classList.contains('button--back')).toBe(true);
+    expect(back.querySelector('svg.icon')).not.toBeNull();
     expect(back.getAttribute('aria-label')).toBe('Volver');
     expect(header.querySelector('.editor__total')?.textContent).toBe('10:10');
     expect(view.element.querySelector<HTMLElement>('.editor__save')!.hidden).toBe(true);
@@ -215,6 +216,27 @@ describe('vista del editor', () => {
     });
   });
 
+  it('duplica una serie justo detrás de ella, con el botón al otro lado de la ×', async () => {
+    const view = (await createEditorView(env.ctx, { name: 'new', kind: 'custom' }))!;
+    const root = view.element;
+    const header = root.querySelector('.block__header')!;
+    expect([...header.children].map((child) => child.className.split(' ').at(-1))).toEqual([
+      'block__duplicate',
+      'block__title',
+      'block__remove',
+    ]);
+    type(root.querySelector<HTMLInputElement>('#field-b1-rounds')!, '7');
+    root.querySelector<HTMLButtonElement>('button[aria-label="Duplicar serie 1"]')!.click();
+    expect(root.querySelectorAll('.block')).toHaveLength(4);
+    expect(root.querySelector<HTMLInputElement>('#field-b2-rounds')!.value).toBe('7');
+    expect(root.querySelector<HTMLInputElement>('#field-b3-rounds')!.value).toBe('5');
+    button(root, 'Empezar').click();
+    const config = env.ctx.pendingRun?.config;
+    expect(config?.kind === 'custom' && config.blocks.map((block) => block.workSec)).toEqual([
+      40, 40, 60, 90,
+    ]);
+  });
+
   it('desde un personalizado nuevo la flecha vuelve a Intervalos', async () => {
     const view = (await createEditorView(env.ctx, { name: 'new', kind: 'custom' }))!;
     view.element.querySelector<HTMLButtonElement>('.editor__back')!.click();
@@ -267,6 +289,24 @@ describe('vista de ajustes', () => {
     await flush();
     expect(env.ctx.settings.value.sound).toBe(false);
     expect(view.element.textContent).toContain('0.0.0-test');
+  });
+
+  it('usa el mismo botón de volver que el editor y la pantalla de ejecución', async () => {
+    const settings = createSettingsView(env.ctx).element;
+    const editor = (await createEditorView(env.ctx, { name: 'new', kind: 'amrap' }))!.element;
+    env.ctx.pendingRun = { name: 'x', config: { kind: 'countdown', durationSec: 5 } };
+    const runner = createRunnerView(env.ctx)!.element;
+    const backs = [settings, editor, runner].map((root) =>
+      root.querySelector<HTMLButtonElement>('.button--back')!,
+    );
+    backs.forEach((back) => {
+      expect(back.classList.contains('button--control')).toBe(true);
+      expect(back.querySelector('path')?.getAttribute('d')).toBe(
+        backs[0]!.querySelector('path')?.getAttribute('d'),
+      );
+    });
+    backs[0]!.click();
+    expect(env.navigations.at(-1)).toBe('#/');
   });
 
   it('elige el tipo de sonido y lo hace sonar al momento', async () => {

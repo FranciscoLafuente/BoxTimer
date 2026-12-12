@@ -51,6 +51,7 @@ export const es = {
   'editor.block': 'Serie {n}',
   'editor.addBlock': 'Añadir serie',
   'editor.removeBlock': 'Quitar serie {n}',
+  'editor.duplicateBlock': 'Duplicar serie {n}',
   'editor.minutes': 'min',
   'editor.seconds': 'seg',
   'editor.increase': 'Aumentar',
