@@ -52,7 +52,7 @@ test('flujo completo: tipo, validación, ejecución, pausa y salida', async ({ p
   await expect(page.locator('.pill')).toHaveCount(6);
   await expect(page.getByText('Plantillas')).toHaveCount(0);
   await page.getByRole('button', { name: 'Intervalos', exact: true }).click();
-  await expect(page.getByText('Duración total: 3:40')).toBeVisible();
+  await expect(page.locator('.editor__total')).toHaveText('3:40');
 
   await page.locator('#field-rounds').fill('0');
   await expect(page.getByRole('button', { name: 'Empezar' })).toBeDisabled();
@@ -101,7 +101,7 @@ test.describe('con el sistema en modo claro', () => {
     const heading = await page.locator('h1.sr-only').boundingBox();
     expect(heading?.width).toBeLessThanOrEqual(1);
     expect(heading?.height).toBeLessThanOrEqual(1);
-    await expect(page.locator('.editor__total')).toHaveText('Duración total: 3:40');
+    await expect(page.locator('.editor__total')).toHaveText('3:40');
 
     const geometry = await page.evaluate(() => {
       const box = (selector: string): DOMRect => {
@@ -141,11 +141,16 @@ test('avisa en pantalla si no se puede mantener la pantalla encendida', async ({
 
 test('guarda un temporizador y sobrevive a recargar la página', async ({ page }) => {
   await page.goto('/#/nuevo/amrap');
+  // El nombre no aparece hasta pulsar «Guardar».
+  await expect(page.locator('#timer-name')).toBeHidden();
   await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.locator('#timer-name')).toBeFocused();
+  await page.locator('#timer-name').fill('Mi AMRAP');
+  await page.locator('.editor__save').getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByText('Guardado')).toBeVisible();
   await page.goto('/#/');
   await page.reload();
-  await expect(page.locator('.card')).toContainText('AMRAP');
+  await expect(page.locator('.card')).toContainText('Mi AMRAP');
 });
 
 test('AMRAP cuenta rondas y el cronómetro registra vueltas y termina', async ({ page }) => {

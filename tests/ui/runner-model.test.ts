@@ -67,10 +67,13 @@ describe('runner-model', () => {
 });
 
 describe('editor-fields', () => {
-  it('el editor cubre exactamente los campos que valida el dominio (DRY)', () => {
+  it('el editor muestra todos los campos que valida el dominio salvo el enfriamiento (DRY)', () => {
     TIMER_KINDS.forEach((kind) => {
+      const hidden = kind === 'intervals' ? ['cooldownSec'] : [];
       expect(EDITOR_FIELDS[kind].map((spec) => spec.key).sort()).toEqual(
-        Object.keys(FIELD_RULES[kind]).sort(),
+        Object.keys(FIELD_RULES[kind])
+          .filter((key) => !hidden.includes(key))
+          .sort(),
       );
     });
   });

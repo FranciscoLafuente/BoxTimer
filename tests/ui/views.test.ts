@@ -106,37 +106,46 @@ describe('vista del editor', () => {
   it('abre un tipo nuevo, valida en vivo y arranca el entrenamiento', async () => {
     const view = (await createEditorView(env.ctx, { name: 'new', kind: 'intervals' }))!;
     const rounds = view.element.querySelector<HTMLInputElement>('#field-rounds')!;
-    expect(view.element.textContent).toContain('Duración total: 3:40');
+    expect(view.element.textContent).toContain('3:40');
 
     type(rounds, '0');
     expect(button(view.element, 'Empezar').disabled).toBe(true);
     expect(view.element.textContent).toContain('Debe estar entre 1 y 99');
 
     type(rounds, '2');
-    expect(view.element.textContent).toContain('Duración total: 1:25');
+    expect(view.element.textContent).toContain('1:25');
     button(view.element, 'Empezar').click();
     expect(env.ctx.pendingRun?.config).toMatchObject({ kind: 'intervals', rounds: 2 });
     expect(env.navigations.at(-1)).toBe('#/ejecutar');
   });
 
-  it('muestra la duración total arriba y sin títulos visibles de «Nuevo temporizador» ni del tipo', async () => {
+  it('muestra flecha de volver y duración total en la misma línea, sin nombre ni títulos visibles', async () => {
     const view = (await createEditorView(env.ctx, { name: 'new', kind: 'emom' }))!;
-    const children = [...view.element.children];
-    expect(children[1]?.className).toBe('editor__total');
-    expect(children[1]?.textContent).toBe('Duración total: 10:10');
-    expect(children[2]?.querySelector('#timer-name')).not.toBeNull();
+    const header = view.element.children[0]!;
+    const back = header.querySelector<HTMLButtonElement>('.editor__back')!;
+    expect(back.textContent).toBe('←');
+    expect(back.getAttribute('aria-label')).toBe('Volver');
+    expect(header.querySelector('.editor__total')?.textContent).toBe('10:10');
+    expect(view.element.querySelector<HTMLElement>('.editor__save')!.hidden).toBe(true);
     expect(view.element.querySelector('.editor__kind')).toBeNull();
     const title = view.element.querySelector('h1')!;
     expect(title.className).toContain('sr-only');
   });
 
-  it('guarda y luego actualiza el mismo temporizador', async () => {
+  it('pide el nombre solo al guardar y luego actualiza el mismo temporizador', async () => {
     const view = (await createEditorView(env.ctx, { name: 'new', kind: 'amrap' }))!;
+    const panel = view.element.querySelector<HTMLElement>('.editor__save')!;
+    const confirm = (): HTMLButtonElement => panel.querySelector('button')!;
     button(view.element, 'Guardar').click();
+    expect(panel.hidden).toBe(false);
+    expect(panel.querySelector<HTMLInputElement>('#timer-name')!.value).toBe('AMRAP');
+    confirm().click();
     await flush();
+    expect(panel.hidden).toBe(true);
     expect(view.element.textContent).toContain('Guardado');
-    type(view.element.querySelector<HTMLInputElement>('#timer-name')!, 'Mi AMRAP');
     button(view.element, 'Guardar').click();
+    type(view.element.querySelector<HTMLInputElement>('#timer-name')!, 'Mi AMRAP');
+    confirm().click();
     await flush();
     const timers = await env.ctx.library.list();
     expect(timers).toHaveLength(1);
@@ -145,8 +154,12 @@ describe('vista del editor', () => {
 
   it('rechaza un nombre vacío y los botones del contador respetan los límites', async () => {
     const view = (await createEditorView(env.ctx, { name: 'new', kind: 'intervals' }))!;
+    button(view.element, 'Guardar').click();
     type(view.element.querySelector<HTMLInputElement>('#timer-name')!, '   ');
-    expect(button(view.element, 'Guardar').disabled).toBe(true);
+    const panel = view.element.querySelector<HTMLElement>('.editor__save')!;
+    expect(panel.querySelector('button')!.disabled).toBe(true);
+    expect(button(view.element, 'Empezar').disabled).toBe(false);
+    expect(view.element.querySelector('#field-cooldownSec')).toBeNull();
     const sets = view.element.querySelector<HTMLInputElement>('#field-sets')!;
     type(sets, '99');
     view.element

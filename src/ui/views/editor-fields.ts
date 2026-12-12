@@ -17,8 +17,8 @@ const count = (key: string, labelKey: MessageKey): FieldSpec => ({ key, labelKey
 
 /**
  * Qué campos muestra el editor para cada tipo y cómo. Los límites NO se repiten aquí:
- * se leen de FIELD_RULES (única fuente de verdad). Un test comprueba que ambas
- * listas coinciden.
+ * se leen de FIELD_RULES (única fuente de verdad). Un test comprueba que cada campo
+ * del editor tiene regla. Los campos ocultos (enfriamiento) mantienen su valor guardado.
  */
 export const EDITOR_FIELDS: Record<TimerKind, readonly FieldSpec[]> = {
   intervals: [
@@ -28,7 +28,6 @@ export const EDITOR_FIELDS: Record<TimerKind, readonly FieldSpec[]> = {
     count('rounds', 'field.rounds'),
     count('sets', 'field.sets'),
     duration('setRestSec', 'field.setRestSec'),
-    duration('cooldownSec', 'field.cooldownSec'),
   ],
   emom: [
     duration('prepareSec', 'field.prepareSec'),
