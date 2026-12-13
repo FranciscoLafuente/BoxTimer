@@ -2,8 +2,9 @@ import type { CueSink } from '../application/ports';
 import type { Settings } from '../application/settings';
 import type { Cue } from '../domain/cues';
 import type { Locale, Translate } from '../i18n';
-import type { ToneOutput } from './audio';
-import { spokenTextFor, tonesFor, vibrationFor } from './cue-presentation';
+import type { SoundOutput } from './audio';
+import { soundFor, spokenTextFor, vibrationFor } from './cue-presentation';
+import { sampleNameFor } from './sound-styles';
 
 export interface SpeechOutput {
   prime(): void;
@@ -46,7 +47,7 @@ export class BrowserVibration implements VibrationOutput {
 }
 
 export interface DeviceCueDeps {
-  readonly tones: ToneOutput;
+  readonly sounds: SoundOutput;
   readonly speech: SpeechOutput;
   readonly vibration: VibrationOutput;
   readonly settings: () => Settings;
@@ -60,7 +61,7 @@ export class DeviceCuePlayer implements CueSink {
 
   /** Debe llamarse dentro de un gesto del usuario (p. ej. el botón "Empezar"). */
   unlock(): void {
-    this.deps.tones.unlock();
+    this.deps.sounds.unlock([sampleNameFor(this.deps.settings().soundStyle)]);
     if (this.deps.settings().voice) {
       this.deps.speech.prime();
     }
@@ -69,7 +70,7 @@ export class DeviceCuePlayer implements CueSink {
   play(cue: Cue): void {
     const settings = this.deps.settings();
     if (settings.sound) {
-      this.deps.tones.play(tonesFor(cue, settings.soundStyle), settings.volume / 100);
+      this.deps.sounds.play(soundFor(cue, settings.soundStyle), settings.volume / 100);
     }
     if (settings.vibration) {
       this.deps.vibration.vibrate(vibrationFor(cue));

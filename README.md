@@ -19,7 +19,7 @@ alojamiento y mantenimiento es 0 €.
 - Pantalla de inicio con una pastilla de color por tipo; el **Cronómetro** arranca directamente, sin configurar nada.
 - Guardar temporizadores propios y **compartirlos por enlace** con los compañeros (la configuración
   viaja en el fragmento `#` de la URL: nunca se envía a ningún servidor y se pide confirmación al abrirla).
-- Pitidos de cuenta atrás, avisos de cambio de fase, **voz** y **vibración** (esta última no existe en iPhone).
+- Pitidos de cuenta atrás y avisos de cambio de fase con el **sonido que elijas en Ajustes** (bocina, bocina de barco, campana de boxeo, cerdo o grito; [ver docs/SONIDOS.md](docs/SONIDOS.md)), más **voz** y **vibración** (esta última no existe en iPhone).
 - **Pantalla siempre encendida** durante el entrenamiento (Screen Wake Lock) con aviso si el dispositivo no puede.
 - Tema automático/oscuro/claro, botones grandes, vertical y horizontal.
 - Español por defecto; inglés incluido; [añadir otro idioma](docs/ARQUITECTURA.md#añadir-un-idioma) lleva minutos.

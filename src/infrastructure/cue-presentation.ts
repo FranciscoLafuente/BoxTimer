@@ -1,33 +1,46 @@
 import type { SoundStyle } from '../application/settings';
 import type { Cue } from '../domain/cues';
 import type { MessageKey, Translate } from '../i18n';
-import { SOUND_SETS, tone } from './sound-styles';
-import type { Tone } from './sound-styles';
+import { FALLBACK_TONES, PREPARE, SAMPLE_PLANS, TICK, sampleNameFor } from './sound-styles';
+import type { SamplePlan, SoundMoment, Tone } from './sound-styles';
 
 export type { Tone } from './sound-styles';
 
-/** Cómo se presenta cada aviso: tonos, vibración y texto hablado. Funciones puras. */
+/** Cómo se presenta cada aviso: sonido, vibración y texto hablado. Funciones puras. */
+
+/** Qué debe sonar: la grabación del estilo (si la hay) o, si no, los pitidos. */
+export interface Sound {
+  /** Nombre de la grabación (`sounds/<name>.mp3`); null = solo pitidos. */
+  readonly sample: { readonly name: string; readonly plan: SamplePlan } | null;
+  /** Pitidos: son el sonido en sí (cuenta atrás) o el respaldo de la grabación. */
+  readonly tones: readonly Tone[];
+}
+
+const beeps = (tones: readonly Tone[]): Sound => ({ sample: null, tones });
+
+function recorded(moment: SoundMoment, style: SoundStyle): Sound {
+  return {
+    sample: { name: sampleNameFor(style), plan: SAMPLE_PLANS[moment] },
+    tones: FALLBACK_TONES[moment],
+  };
+}
 
 /** La cuenta atrás y la preparación siempre usan pitidos cortos, sea cual sea el estilo. */
-const TICK = [tone(880, 120)];
-const START_PREPARE = [tone(990, 160)];
-
-export function tonesFor(cue: Cue, style: SoundStyle = 'beep'): readonly Tone[] {
-  const sounds = SOUND_SETS[style];
+export function soundFor(cue: Cue, style: SoundStyle): Sound {
   switch (cue.type) {
     case 'countdownTick':
-      return TICK;
+      return beeps(TICK);
     case 'finish':
-      return sounds.finish;
+      return recorded('finish', style);
     case 'phaseStart':
       switch (cue.phase.kind) {
         case 'work':
         case 'timer':
-          return sounds.start;
+          return recorded('start', style);
         case 'prepare':
-          return START_PREPARE;
+          return beeps(PREPARE);
         default:
-          return sounds.rest;
+          return recorded('rest', style);
       }
   }
 }

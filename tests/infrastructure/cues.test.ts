@@ -4,7 +4,7 @@ import type { Settings } from '../../src/application/settings';
 import type { Cue } from '../../src/domain/cues';
 import type { Phase, PhaseKind } from '../../src/domain/types';
 import { I18n } from '../../src/i18n';
-import { spokenTextFor, tonesFor, vibrationFor } from '../../src/infrastructure/cue-presentation';
+import { soundFor, spokenTextFor, vibrationFor } from '../../src/infrastructure/cue-presentation';
 import { DeviceCuePlayer } from '../../src/infrastructure/device-cues';
 
 const phase = (kind: PhaseKind, round = 0): Phase => ({
@@ -25,10 +25,10 @@ const finish: Cue = { type: 'finish' };
 const { t } = new I18n('es');
 
 describe('presentación de avisos', () => {
-  it('cada aviso tiene tonos válidos', () => {
+  it('cada aviso tiene pitidos válidos (sonido propio o respaldo)', () => {
     [start('work'), start('rest'), start('prepare'), start('timer'), tick, finish].forEach(
       (cue) => {
-        const tones = tonesFor(cue);
+        const { tones } = soundFor(cue, 'horn');
         expect(tones.length).toBeGreaterThan(0);
         tones.forEach((tone) => {
           expect(tone.frequencyHz).toBeGreaterThan(100);
@@ -39,39 +39,26 @@ describe('presentación de avisos', () => {
     );
   });
 
-  it('distingue sonoramente trabajo y descanso', () => {
-    expect(tonesFor(start('work'))).not.toEqual(tonesFor(start('rest')));
-    expect(tonesFor(start('work'))).toEqual(tonesFor(start('timer')));
-  });
-
-  it('el final suena más largo que un pitido de cuenta atrás', () => {
-    expect(tonesFor(finish).length).toBeGreaterThan(tonesFor(tick).length);
-  });
-
-  it('cada estilo de sonido tiene inicio, descanso y final propios y válidos', () => {
-    const signatures = new Set<string>();
+  it('trabajo, descanso y final usan la grabación del estilo con planes distintos', () => {
     SOUND_STYLES.forEach((style) => {
-      const set = [start('work'), start('rest'), finish].map((cue) => tonesFor(cue, style));
-      set.forEach((tones) => {
-        expect(tones.length).toBeGreaterThan(0);
-        tones.forEach((tone) => {
-          expect(tone.frequencyHz).toBeGreaterThan(50);
-          expect(tone.durationMs).toBeGreaterThan(0);
-          expect(tone.gain ?? 1).toBeLessThanOrEqual(1);
-          (tone.glideHz ?? []).forEach((hz) => {
-            expect(hz).toBeGreaterThan(50);
-          });
-        });
+      const [work, rest, end] = [start('work'), start('rest'), finish].map((cue) =>
+        soundFor(cue, style),
+      );
+      [work, rest, end].forEach((sound) => {
+        expect(sound?.sample?.name).toBe(style);
       });
-      expect(set[0]).not.toEqual(set[1]);
-      signatures.add(JSON.stringify(set[0]));
+      expect(work?.sample?.plan).not.toEqual(rest?.sample?.plan);
+      expect(end?.sample?.plan.repeats).toBeGreaterThan(1);
+      expect(soundFor(start('timer'), style)).toEqual(work);
     });
-    expect(signatures.size).toBe(SOUND_STYLES.length);
   });
 
-  it('la cuenta atrás y la preparación usan siempre el pitido corto', () => {
-    expect(tonesFor(tick, 'boar')).toEqual(tonesFor(tick));
-    expect(tonesFor(start('prepare'), 'shipHorn')).toEqual(tonesFor(start('prepare')));
+  it('la cuenta atrás y la preparación usan siempre pitidos, sea cual sea el estilo', () => {
+    [tick, start('prepare')].forEach((cue) => {
+      const sound = soundFor(cue, 'pig');
+      expect(sound.sample).toBeNull();
+      expect(sound).toEqual(soundFor(cue, 'scream'));
+    });
   });
 
   it('vibra con patrones distintos', () => {
@@ -93,46 +80,46 @@ describe('presentación de avisos', () => {
 describe('DeviceCuePlayer', () => {
   function setup(settings: Partial<Settings> = {}): {
     player: DeviceCuePlayer;
-    tones: { unlock: ReturnType<typeof vi.fn>; play: ReturnType<typeof vi.fn> };
+    sounds: { unlock: ReturnType<typeof vi.fn>; play: ReturnType<typeof vi.fn> };
     speech: { prime: ReturnType<typeof vi.fn>; speak: ReturnType<typeof vi.fn> };
     vibration: { vibrate: ReturnType<typeof vi.fn> };
   } {
-    const tones = { unlock: vi.fn(), play: vi.fn() };
+    const sounds = { unlock: vi.fn(), play: vi.fn() };
     const speech = { prime: vi.fn(), speak: vi.fn() };
     const vibration = { vibrate: vi.fn() };
     const player = new DeviceCuePlayer({
-      tones,
+      sounds,
       speech,
       vibration,
       settings: () => ({ ...DEFAULT_SETTINGS, ...settings }),
       translate: t,
       locale: () => 'es',
     });
-    return { player, tones, speech, vibration };
+    return { player, sounds, speech, vibration };
   }
 
   it('por defecto suena y vibra, pero no habla', () => {
-    const { player, tones, speech, vibration } = setup();
+    const { player, sounds, speech, vibration } = setup();
     player.play(start('work', 1));
-    expect(tones.play).toHaveBeenCalledWith(tonesFor(start('work', 1)), 0.8);
+    expect(sounds.play).toHaveBeenCalledWith(soundFor(start('work', 1), 'horn'), 0.8);
     expect(vibration.vibrate).toHaveBeenCalled();
     expect(speech.speak).not.toHaveBeenCalled();
   });
 
   it('usa el estilo de sonido elegido', () => {
-    const { player, tones } = setup({ soundStyle: 'bell', volume: 50 });
+    const { player, sounds } = setup({ soundStyle: 'boxingBell', volume: 50 });
     player.play(finish);
-    expect(tones.play).toHaveBeenCalledWith(tonesFor(finish, 'bell'), 0.5);
+    expect(sounds.play).toHaveBeenCalledWith(soundFor(finish, 'boxingBell'), 0.5);
   });
 
   it('respeta los ajustes: sin sonido ni vibración, con voz', () => {
-    const { player, tones, speech, vibration } = setup({
+    const { player, sounds, speech, vibration } = setup({
       sound: false,
       vibration: false,
       voice: true,
     });
     player.play(start('work', 2));
-    expect(tones.play).not.toHaveBeenCalled();
+    expect(sounds.play).not.toHaveBeenCalled();
     expect(vibration.vibrate).not.toHaveBeenCalled();
     expect(speech.speak).toHaveBeenCalledWith('Ronda 2', 'es');
   });
@@ -146,7 +133,7 @@ describe('DeviceCuePlayer', () => {
   it('unlock desbloquea el audio y solo calienta la voz si está activada', () => {
     const off = setup();
     off.player.unlock();
-    expect(off.tones.unlock).toHaveBeenCalled();
+    expect(off.sounds.unlock).toHaveBeenCalledWith(['horn']);
     expect(off.speech.prime).not.toHaveBeenCalled();
     const on = setup({ voice: true });
     on.player.unlock();

@@ -317,16 +317,16 @@ describe('vista de ajustes', () => {
     const view = createSettingsView(env.ctx);
     const style = view.element.querySelectorAll('select')[0]!;
     expect([...style.options].map((option) => option.textContent)).toEqual([
-      'Pitido',
-      'Campana de ring de boxeo',
+      'Bocina',
       'Bocina de barco',
-      'Bocina de baloncesto',
-      'Jabalí gritando',
+      'Campana de boxeo',
+      'Cerdo',
+      'Grito',
     ]);
-    style.value = 'bell';
+    style.value = 'boxingBell';
     style.dispatchEvent(new Event('change'));
     await flush();
-    expect(env.ctx.settings.value.soundStyle).toBe('bell');
+    expect(env.ctx.settings.value.soundStyle).toBe('boxingBell');
     expect(previews).toBe(1);
   });
 });
