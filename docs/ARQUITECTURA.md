@@ -39,7 +39,7 @@ Las dependencias solo apuntan **hacia dentro**. No es una convención: lo hace c
    temporizadores y, si el móvil se bloquea unos segundos, al volver salta a la fase correcta.
 4. `detectCues(anterior, siguiente)` (dominio) decide qué avisos tocan: inicio de fase, pitidos
    de los últimos segundos, fin. Si se saltan varias fases solo avisa de la actual.
-5. `DeviceCuePlayer` (infraestructura) los presenta según los ajustes: tonos (Web Audio), voz
+5. `DeviceCuePlayer` (infraestructura) los presenta según los ajustes: sonido (grabaciones mp3 con Web Audio y pitidos de respaldo), voz
    (SpeechSynthesis) y vibración.
 
 ## Principios aplicados

@@ -1,38 +1,32 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { WebAudioBeeper } from '../../src/infrastructure/audio';
+import { WebAudioSounds } from '../../src/infrastructure/audio';
+import type { Sound } from '../../src/infrastructure/cue-presentation';
+import { tone } from '../../src/infrastructure/sound-styles';
 
 class FakeParam {
   value = 0;
-  readonly calls: [string, number, number?][] = [];
+  readonly calls: [string, number, number][] = [];
   setValueAtTime(value: number, time: number): void {
     this.calls.push(['set', value, time]);
   }
   linearRampToValueAtTime(value: number, time: number): void {
     this.calls.push(['ramp', value, time]);
   }
-  exponentialRampToValueAtTime(value: number, time: number): void {
-    this.calls.push(['exp', value, time]);
-  }
 }
 
-interface FakeOscillator {
-  type: string;
-  frequency: FakeParam;
-  connections: unknown[];
+const SAMPLE = { duration: 2 };
+
+interface Source {
+  buffer: unknown;
+  start: ReturnType<typeof vi.fn>;
 }
 
-const created: {
-  oscillators: number;
-  nodes: FakeOscillator[];
-  gains: FakeParam[];
-  filters: { type: string; frequency: FakeParam }[];
-  resumed: number;
-} = {
+const created = {
   oscillators: 0,
-  nodes: [],
-  gains: [],
-  filters: [],
+  gains: [] as FakeParam[],
+  sources: [] as Source[],
   resumed: 0,
+  decodeShouldFail: false,
 };
 
 class FakeAudioContext {
@@ -41,30 +35,37 @@ class FakeAudioContext {
   destination = {};
   createOscillator(): unknown {
     created.oscillators += 1;
-    const connections: unknown[] = [];
-    const node = {
+    return {
       type: '',
       frequency: new FakeParam(),
-      connections,
-      connect: (next: unknown) => {
-        connections.push(next);
-        return next;
-      },
+      connect: (next: unknown) => next,
       start: vi.fn(),
       stop: vi.fn(),
     };
-    created.nodes.push(node);
-    return node;
-  }
-  createBiquadFilter(): unknown {
-    const filter = { type: '', frequency: new FakeParam(), connect: (next: unknown) => next };
-    created.filters.push(filter);
-    return filter;
   }
   createGain(): unknown {
     const gain = new FakeParam();
     created.gains.push(gain);
     return { gain, connect: (next: unknown) => next };
+  }
+  createBufferSource(): unknown {
+    const source: Source = { buffer: null, start: vi.fn() };
+    created.sources.push(source);
+    return {
+      ...source,
+      connect: (next: unknown) => next,
+      get start() {
+        return source.start;
+      },
+      set buffer(value: unknown) {
+        source.buffer = value;
+      },
+    };
+  }
+  decodeAudioData(): Promise<unknown> {
+    return created.decodeShouldFail
+      ? Promise.reject(new Error('formato'))
+      : Promise.resolve(SAMPLE);
   }
   resume(): Promise<void> {
     created.resumed += 1;
@@ -73,92 +74,123 @@ class FakeAudioContext {
   }
 }
 
+const ok = (): Response => new Response(new ArrayBuffer(8), { status: 200 });
+const missing = (): Response => new Response('no existe', { status: 404 });
+const output = (fetchFn: () => Promise<Response>): WebAudioSounds =>
+  new WebAudioSounds({ baseUrl: '/app/', fetchFn: fetchFn });
+
+const recorded = (maxSeconds: number | null, repeats: number): Sound => ({
+  sample: { name: 'horn', plan: { maxSeconds, repeats } },
+  tones: [tone(660, 300)],
+});
+
 afterEach(() => {
   vi.unstubAllGlobals();
   created.oscillators = 0;
-  created.nodes = [];
   created.gains = [];
-  created.filters = [];
+  created.sources = [];
   created.resumed = 0;
+  created.decodeShouldFail = false;
 });
 
-describe('WebAudioBeeper', () => {
-  it('unlock crea y reanuda el contexto', () => {
+describe('WebAudioSounds', () => {
+  it('unlock reanuda el contexto y precarga las grabaciones pedidas una sola vez', async () => {
     vi.stubGlobal('AudioContext', FakeAudioContext);
-    new WebAudioBeeper().unlock();
+    const fetchFn = vi.fn(() => Promise.resolve(ok()));
+    const sounds = output(fetchFn);
+    sounds.unlock(['horn']);
+    sounds.unlock(['horn']);
     expect(created.resumed).toBe(1);
+    await vi.waitFor(() => {
+      expect(fetchFn).toHaveBeenCalledTimes(1);
+    });
+    expect(fetchFn).toHaveBeenCalledWith('/app/sounds/horn.mp3');
   });
 
-  it('reproduce un oscilador por tono con envolvente sin clics', () => {
+  it('reproduce la grabación entera con el volumen elegido', async () => {
     vi.stubGlobal('AudioContext', FakeAudioContext);
-    const beeper = new WebAudioBeeper();
-    beeper.play(
-      [
-        { frequencyHz: 880, durationMs: 100, delayMs: 0 },
-        { frequencyHz: 660, durationMs: 100, delayMs: 200 },
-      ],
-      0.5,
-    );
+    output(() => Promise.resolve(ok())).play(recorded(null, 1), 0.5);
+    await vi.waitFor(() => {
+      expect(created.sources).toHaveLength(1);
+    });
+    expect(created.sources[0]?.buffer).toBe(SAMPLE);
+    expect(created.sources[0]?.start).toHaveBeenCalledWith(1, 0, 2);
+    expect(created.gains[0]?.calls).toEqual([['set', 0.5, 1]]);
+    expect(created.oscillators).toBe(0);
+  });
+
+  it('recorta la grabación con un fundido para evitar chasquidos', async () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext);
+    output(() => Promise.resolve(ok())).play(recorded(0.7, 1), 1);
+    await vi.waitFor(() => {
+      expect(created.sources).toHaveLength(1);
+    });
+    expect(created.sources[0]?.start).toHaveBeenCalledWith(1, 0, 0.7);
+    const calls = created.gains[0]?.calls ?? [];
+    expect(calls.at(-1)).toEqual(['ramp', 0, 1.7]);
+  });
+
+  it('repite la grabación con una pausa entre repeticiones', async () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext);
+    output(() => Promise.resolve(ok())).play(recorded(null, 2), 1);
+    await vi.waitFor(() => {
+      expect(created.sources).toHaveLength(2);
+    });
+    expect(created.sources[1]?.start.mock.calls[0]?.[0]).toBeCloseTo(1 + 2 + 0.15);
+  });
+
+  it('una vez cargada no vuelve a pedirla', async () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext);
+    const fetchFn = vi.fn(() => Promise.resolve(ok()));
+    const sounds = output(fetchFn);
+    sounds.play(recorded(null, 1), 1);
+    await vi.waitFor(() => {
+      expect(created.sources).toHaveLength(1);
+    });
+    sounds.play(recorded(null, 1), 1);
+    expect(created.sources).toHaveLength(2);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('si falta la grabación o no se decodifica, suena el pitido de respaldo', async () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext);
+    output(() => Promise.resolve(missing())).play(recorded(null, 1), 0.5);
+    await vi.waitFor(() => {
+      expect(created.oscillators).toBe(1);
+    });
+    expect(created.sources).toHaveLength(0);
+    const [, up, down] = created.gains[0]?.calls ?? [];
+    expect(up?.[1]).toBeCloseTo(0.3);
+    expect(down?.[1]).toBe(0);
+
+    created.decodeShouldFail = true;
+    output(() => Promise.resolve(ok())).play(recorded(null, 1), 1);
+    output(() => Promise.reject(new Error('sin red'))).play(recorded(null, 1), 1);
+    await vi.waitFor(() => {
+      expect(created.oscillators).toBe(3);
+    });
+  });
+
+  it('los avisos sin grabación (cuenta atrás) suenan como pitidos sin tocar la red', () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext);
+    const fetchFn = vi.fn(() => Promise.resolve(ok()));
+    output(fetchFn).play({ sample: null, tones: [tone(880, 100), tone(990, 100, 150)] }, 1);
     expect(created.oscillators).toBe(2);
-    const calls = created.gains[0]!.calls;
-    expect(calls[0]).toEqual(['set', 0, 1]);
-    expect(calls[1]![1]).toBeCloseTo(0.3);
-    expect(calls.at(-1)?.slice(0, 2)).toEqual(['ramp', 0]);
-  });
-
-  it('campana: golpe con caída exponencial y onda indicada', () => {
-    vi.stubGlobal('AudioContext', FakeAudioContext);
-    new WebAudioBeeper().play(
-      [{ frequencyHz: 950, durationMs: 1000, delayMs: 0, envelope: 'strike', gain: 0.5 }],
-      1,
-    );
-    const calls = created.gains[0]!.calls;
-    expect(calls[1]![1]).toBeCloseTo(0.3);
-    expect(calls.at(-1)?.[0]).toBe('exp');
-    expect(created.nodes[0]!.type).toBe('sine');
-  });
-
-  it('glissando, vibrato y filtro paso bajo para los sonidos complejos', () => {
-    vi.stubGlobal('AudioContext', FakeAudioContext);
-    new WebAudioBeeper().play(
-      [
-        {
-          frequencyHz: 700,
-          durationMs: 400,
-          delayMs: 0,
-          wave: 'sawtooth',
-          glideHz: [700, 1500, 900],
-          vibratoHz: 30,
-          vibratoDepthHz: 80,
-          lowpassHz: 3000,
-        },
-      ],
-      1,
-    );
-    const [voice, lfo] = created.nodes;
-    expect(voice!.type).toBe('sawtooth');
-    expect(voice!.frequency.calls).toEqual([
-      ['set', 700, 1],
-      ['ramp', 1500, 1.2],
-      ['ramp', 900, 1.4],
-    ]);
-    expect(lfo!.frequency.value).toBe(30);
-    expect(created.filters).toHaveLength(1);
-    expect(created.filters[0]!.frequency.value).toBe(3000);
+    expect(fetchFn).not.toHaveBeenCalled();
   });
 
   it('con volumen 0 no reproduce nada', () => {
     vi.stubGlobal('AudioContext', FakeAudioContext);
-    new WebAudioBeeper().play([{ frequencyHz: 880, durationMs: 100, delayMs: 0 }], 0);
-    expect(created.oscillators).toBe(0);
+    output(() => Promise.resolve(ok())).play(recorded(null, 1), 0);
+    expect(created.oscillators + created.sources.length).toBe(0);
   });
 
   it('sin Web Audio no falla', () => {
     vi.stubGlobal('AudioContext', undefined);
-    const beeper = new WebAudioBeeper();
+    const sounds = output(() => Promise.resolve(ok()));
     expect(() => {
-      beeper.unlock();
-      beeper.play([{ frequencyHz: 880, durationMs: 100, delayMs: 0 }], 1);
+      sounds.unlock(['horn']);
+      sounds.play(recorded(null, 1), 1);
     }).not.toThrow();
   });
 });

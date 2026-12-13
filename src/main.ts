@@ -5,7 +5,7 @@ import { TimerSession } from './application/session';
 import { SettingsStore } from './application/settings';
 import { buildShareUrl } from './application/share';
 import { I18n } from './i18n';
-import { WebAudioBeeper } from './infrastructure/audio';
+import { WebAudioSounds } from './infrastructure/audio';
 import { BrowserSpeech, BrowserVibration, DeviceCuePlayer } from './infrastructure/device-cues';
 import { shareLink } from './infrastructure/share-link';
 import {
@@ -58,7 +58,7 @@ async function bootstrap(outlet: HTMLElement): Promise<void> {
 
   const i18n = new I18n(resolveLocale(settings.value.language, navigator.languages));
   const cuePlayer = new DeviceCuePlayer({
-    tones: new WebAudioBeeper(),
+    sounds: new WebAudioSounds({ baseUrl: import.meta.env.BASE_URL }),
     speech: new BrowserSpeech(),
     vibration: new BrowserVibration(),
     settings: () => settings.value,

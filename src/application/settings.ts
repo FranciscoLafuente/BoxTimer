@@ -3,9 +3,15 @@ import type { SettingsRepository } from './ports';
 
 export type ThemePreference = 'auto' | 'dark' | 'light';
 export type LanguagePreference = 'auto' | Locale;
-export type SoundStyle = 'beep' | 'bell' | 'shipHorn' | 'buzzer' | 'boar';
+export type SoundStyle = 'horn' | 'shipHorn' | 'boxingBell' | 'pig' | 'scream';
 
-export const SOUND_STYLES: readonly SoundStyle[] = ['beep', 'bell', 'shipHorn', 'buzzer', 'boar'];
+export const SOUND_STYLES: readonly SoundStyle[] = [
+  'horn',
+  'shipHorn',
+  'boxingBell',
+  'pig',
+  'scream',
+];
 
 export interface Settings {
   readonly sound: boolean;
@@ -23,7 +29,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   sound: true,
-  soundStyle: 'beep',
+  soundStyle: 'horn',
   volume: 80,
   voice: false,
   vibration: true,
