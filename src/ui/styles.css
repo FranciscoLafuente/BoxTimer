@@ -391,10 +391,21 @@ p {
   gap: 0.4rem 0.75rem;
 }
 
-.editor .field--row .field__label {
+.editor .field--row .field__text {
   flex: 1 1 0;
   min-width: 0;
   text-align: left;
+}
+
+.field__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.field__hint {
+  color: var(--muted);
+  font-size: 0.85rem;
 }
 
 .editor .field--row .field__error {
@@ -457,10 +468,15 @@ p {
 }
 
 .editor__customize {
-  justify-self: center;
-  color: var(--muted);
-  border-color: transparent;
-  font-size: 0.95rem;
+  width: min(19rem, 100%);
+  border-color: var(--primary);
+  background: var(--surface);
+  color: var(--focus);
+}
+
+.editor__customize:hover,
+.editor__customize:focus-visible {
+  background: var(--surface-2);
 }
 
 .blocks {
@@ -809,6 +825,7 @@ body:has(.runner) #app {
 /* Contadores del pie: número grande y etiqueta debajo; series a la izquierda, rondas a la derecha. */
 .runner__footer--counters {
   align-items: flex-end;
+  height: 6rem;
 }
 
 .runner__counter {
@@ -820,10 +837,30 @@ body:has(.runner) #app {
 }
 
 .runner__counter-value {
-  font-size: clamp(2.2rem, 9vmin, 3.6rem);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(3.4rem, 15vmin, 4.2rem);
+  height: clamp(3.4rem, 15vmin, 4.2rem);
+  border: 2px solid rgb(255 255 255 / 0.85);
+  border-radius: 50%;
+  background: var(--counter-bg);
+  color: var(--counter-fg);
+  font-size: clamp(1.5rem, 6.5vmin, 2rem);
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+}
+
+/* Cada contador con su color propio, vivo para que destaque sobre cualquier fase. */
+.runner__counter--sets {
+  --counter-bg: #fbbf24;
+  --counter-fg: #1f1300;
+}
+
+.runner__counter--rounds {
+  --counter-bg: #38bdf8;
+  --counter-fg: #04202f;
 }
 
 .runner__counter-label {
@@ -899,7 +936,9 @@ body:has(.runner) #app {
   }
 
   .runner__counter-value {
-    font-size: clamp(1.8rem, 11vh, 3rem);
+    width: clamp(2.8rem, 15vh, 3.6rem);
+    height: clamp(2.8rem, 15vh, 3.6rem);
+    font-size: clamp(1.3rem, 7vh, 1.8rem);
   }
 
   .runner .button--control {

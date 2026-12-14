@@ -27,7 +27,8 @@ export const en: Messages = {
   'field.intervalSec': 'Length of each interval',
   'field.emomRounds': 'Number of intervals',
   'field.durationSec': 'Duration',
-  'field.capSec': 'Time cap (0 = no cap)',
+  'field.capSec': 'Time cap',
+  'field.capSecHint': '0 = no cap',
 
   'summary.intervals': '{work} work · {rest} rest · {rounds} rounds × {sets} sets',
   'summary.emom': 'Every {interval} · {rounds} intervals',

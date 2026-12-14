@@ -8,6 +8,8 @@ export interface FieldSpec {
   readonly key: string;
   readonly labelKey: MessageKey;
   readonly type: 'duration' | 'count';
+  /** Aclaración que se muestra bajo el nombre del campo. */
+  readonly hintKey?: MessageKey;
 }
 
 const duration = (key: string, labelKey: MessageKey): FieldSpec => ({
@@ -37,7 +39,10 @@ export const EDITOR_FIELDS: Record<TimerKind, readonly FieldSpec[]> = {
     duration('intervalSec', 'field.intervalSec'),
     count('rounds', 'field.emomRounds'),
   ],
-  fortime: [duration('prepareSec', 'field.prepareSec'), duration('capSec', 'field.capSec')],
+  fortime: [
+    duration('prepareSec', 'field.prepareSec'),
+    { ...duration('capSec', 'field.capSec'), hintKey: 'field.capSecHint' },
+  ],
   countdown: [duration('durationSec', 'field.durationSec')],
   stopwatch: [],
 };
@@ -79,7 +84,11 @@ export interface SpecFieldRequest {
 /** Crea el control adecuado (duración o contador) para un campo del editor. */
 export function specField(t: Translate, request: SpecFieldRequest): Field {
   const { spec, id, value, rule, onChange } = request;
-  const base = { id, label: t(spec.labelKey) };
+  const base = {
+    id,
+    label: t(spec.labelKey),
+    ...(spec.hintKey === undefined ? {} : { hint: t(spec.hintKey) }),
+  };
   if (spec.type === 'duration') {
     return durationField({
       ...base,

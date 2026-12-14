@@ -25,7 +25,8 @@ export const es = {
   'field.intervalSec': 'Duración de cada intervalo',
   'field.emomRounds': 'Número de intervalos',
   'field.durationSec': 'Duración',
-  'field.capSec': 'Límite de tiempo (0 = sin límite)',
+  'field.capSec': 'Límite de tiempo',
+  'field.capSecHint': '0 = sin límite',
 
   'summary.intervals': '{work} trabajo · {rest} descanso · {rounds} rondas × {sets} series',
   'summary.emom': 'Cada {interval} · {rounds} intervalos',

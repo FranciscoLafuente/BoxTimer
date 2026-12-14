@@ -155,7 +155,7 @@ class EditorForm {
     return h(
       'button',
       {
-        class: 'button button--ghost editor__customize',
+        class: 'button editor__customize',
         attrs: { type: 'button' },
         on: {
           click: () => {

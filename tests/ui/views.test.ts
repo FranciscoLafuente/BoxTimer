@@ -291,6 +291,23 @@ describe('vista del editor', () => {
     ]);
   });
 
+  it('For Time pone «0 = sin límite» bajo el nombre del límite de tiempo', async () => {
+    const view = (await createEditorView(env.ctx, { name: 'new', kind: 'fortime' }))!;
+    const text = view.element
+      .querySelector('#field-capSec')!
+      .closest('.field')!
+      .querySelector('.field__text')!;
+    expect(text.querySelector('.field__label')?.textContent).toBe('Límite de tiempo');
+    expect(text.querySelector('.field__hint')?.textContent).toBe('0 = sin límite');
+  });
+
+  it('el acceso a series personalizadas es un botón con aspecto de botón', async () => {
+    const view = (await createEditorView(env.ctx, { name: 'new', kind: 'intervals' }))!;
+    const custom = button(view.element, 'Personalizar series');
+    expect(custom.classList.contains('button--ghost')).toBe(false);
+    expect(custom.classList.contains('editor__customize')).toBe(true);
+  });
+
   it('desde un personalizado nuevo la flecha vuelve a Intervalos', async () => {
     const view = (await createEditorView(env.ctx, { name: 'new', kind: 'custom' }))!;
     view.element.querySelector<HTMLButtonElement>('.editor__back')!.click();
