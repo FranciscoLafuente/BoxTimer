@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18n } from '../../src/i18n';
-import { durationField } from '../../src/ui/components/fields';
+import { countField, durationField } from '../../src/ui/components/fields';
 import { mountUpdatePrompt } from '../../src/ui/components/update-dialog';
 import type { UpdateChannel } from '../../src/ui/context';
 
@@ -208,5 +208,45 @@ describe('aviso de actualización', () => {
       host: document.body,
     });
     expect(document.querySelector('.dialog')).not.toBeNull();
+  });
+});
+
+describe('campo de conteo con rueda', () => {
+  function count(onChange: (value: number) => void): HTMLButtonElement {
+    const result = countField({
+      id: 'rounds',
+      label: 'Rondas',
+      value: 8,
+      min: 1,
+      max: 99,
+      translate: t,
+      onChange,
+    });
+    document.body.appendChild(result.element);
+    return document.querySelector<HTMLButtonElement>('#rounds')!;
+  }
+
+  it('muestra el valor, abre la rueda y aplica la elección al aceptar', () => {
+    const onChange = vi.fn();
+    const button = count(onChange);
+    expect(button.textContent).toBe('8');
+    expect(button.getAttribute('aria-label')).toBe('Rondas: 8');
+    button.click();
+    expect(wheels()).toHaveLength(1);
+    scrollTo(wheels()[0]!, 11);
+    dialogButton('Aceptar').click();
+    expect(onChange).toHaveBeenCalledWith(12);
+    expect(button.textContent).toBe('12');
+    expect(document.querySelector('.dialog')).toBeNull();
+  });
+
+  it('cancelar no cambia nada', () => {
+    const onChange = vi.fn();
+    const button = count(onChange);
+    button.click();
+    scrollTo(wheels()[0]!, 3);
+    dialogButton('Cancelar').click();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(button.textContent).toBe('8');
   });
 });

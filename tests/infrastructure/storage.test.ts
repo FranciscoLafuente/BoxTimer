@@ -4,6 +4,7 @@ import { PRESETS } from '../helpers/presets';
 import type { SavedTimer } from '../../src/domain/types';
 import {
   LocalStorageSettingsRepository,
+  LocalStorageStarterFlag,
   LocalStorageTimerRepository,
   StorageUnavailableError,
   createMemoryStore,
@@ -106,5 +107,30 @@ describe('LocalStorageSettingsRepository', () => {
     await expect(
       new LocalStorageSettingsRepository(failing).save(DEFAULT_SETTINGS),
     ).rejects.toBeInstanceOf(StorageUnavailableError);
+  });
+});
+
+describe('LocalStorageStarterFlag', () => {
+  it('recuerda que los iniciales ya se ofrecieron', () => {
+    const store = createMemoryStore();
+    expect(new LocalStorageStarterFlag(store).isSet()).toBe(false);
+    new LocalStorageStarterFlag(store).set();
+    expect(new LocalStorageStarterFlag(store).isSet()).toBe(true);
+  });
+
+  it('sin almacenamiento utilizable no vuelve a intentarlo ni lanza', () => {
+    const broken: KeyValueStore = {
+      getItem: () => {
+        throw new Error('bloqueado');
+      },
+      setItem: () => {
+        throw new Error('bloqueado');
+      },
+    };
+    const flag = new LocalStorageStarterFlag(broken);
+    expect(flag.isSet()).toBe(true);
+    expect(() => {
+      flag.set();
+    }).not.toThrow();
   });
 });

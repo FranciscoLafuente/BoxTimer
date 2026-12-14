@@ -1,6 +1,6 @@
 import { DEFAULT_SETTINGS, parseSettings } from '../application/settings';
 import type { Settings } from '../application/settings';
-import type { SettingsRepository, TimerRepository } from '../application/ports';
+import type { SettingsRepository, StarterFlag, TimerRepository } from '../application/ports';
 import type { SavedTimer } from '../domain/types';
 import { parseSavedTimer } from '../domain/validation';
 
@@ -20,6 +20,7 @@ export class StorageUnavailableError extends Error {
 const SCHEMA_VERSION = 1;
 const TIMERS_KEY = 'boxtimer:v1:timers';
 const SETTINGS_KEY = 'boxtimer:v1:settings';
+const STARTER_KEY = 'boxtimer:v1:starter';
 /** Tope defensivo antes de hacer JSON.parse de datos que podrían haber sido manipulados. */
 const MAX_RAW_LENGTH = 1_000_000;
 
@@ -101,6 +102,26 @@ export class LocalStorageSettingsRepository implements SettingsRepository {
     return attempt(() => {
       writeJson(this.store, SETTINGS_KEY, { version: SCHEMA_VERSION, settings });
     });
+  }
+}
+
+export class LocalStorageStarterFlag implements StarterFlag {
+  constructor(private readonly store: KeyValueStore) {}
+
+  isSet(): boolean {
+    try {
+      return this.store.getItem(STARTER_KEY) !== null;
+    } catch {
+      return true;
+    }
+  }
+
+  set(): void {
+    try {
+      this.store.setItem(STARTER_KEY, '1');
+    } catch {
+      // Sin almacenamiento tampoco se guardaron los temporizadores: nada que recordar.
+    }
   }
 }
 

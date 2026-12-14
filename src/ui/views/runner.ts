@@ -8,7 +8,8 @@ import type { AppContext, View } from '../context';
 import { h, replaceChildren, setText } from '../dom';
 import { backButton, iconButton } from '../components/icon-button';
 import { routeHash } from '../routes';
-import { clockSize, lapEntries, mainBlockStart, metaText, phaseProgress } from './runner-model';
+import { CounterBox } from './counter-box';
+import { clockSize, counters, lapEntries, mainBlockStart, phaseProgress } from './runner-model';
 
 const VISIBLE_LAPS = 3;
 
@@ -26,8 +27,10 @@ class RunnerView {
     class: 'runner__clock',
     attrs: { role: 'timer', 'aria-live': 'off' },
   });
-  private readonly meta = h('p', { class: 'runner__meta' });
   private readonly sub = h('p', { class: 'runner__sub' });
+  private readonly hasCounters: boolean;
+  private readonly setsBox: CounterBox;
+  private readonly roundsBox: CounterBox;
   private readonly progress = h('div', { class: 'progress__bar' });
   private readonly marks = h('div', { class: 'runner__marks' });
   private readonly controls = h('div', { class: 'runner__controls' });
@@ -48,6 +51,9 @@ class RunnerView {
     this.plan = compilePlan(draft.config);
     this.session = ctx.createSession(this.plan);
     this.markButton = this.buildMarkButton();
+    this.hasCounters = this.plan.phases.some((phase) => phase.round > 0);
+    this.setsBox = new CounterBox('runner__counter--sets', this.t('run.setsLeft'));
+    this.roundsBox = new CounterBox('runner__counter--rounds', this.t('run.roundsLeft'));
     this.element = this.buildLayout();
     this.cleanups.push(
       this.session.subscribe((snapshot) => {
@@ -88,10 +94,7 @@ class RunnerView {
    * desplaza el reloj. Los tipos sin marcas no tienen pie.
    */
   private buildLayout(): HTMLElement {
-    const footer =
-      this.markButton === null
-        ? null
-        : h('div', { class: 'runner__footer' }, this.marks, this.markButton);
+    const footer = this.buildFooter();
     return h(
       'section',
       { class: 'runner' },
@@ -101,7 +104,6 @@ class RunnerView {
         { class: 'runner__display' },
         this.phaseLabel,
         this.clock,
-        this.meta,
         h('div', { class: 'progress', attrs: { 'aria-hidden': true } }, this.progress),
         this.sub,
         this.controls,
@@ -110,19 +112,33 @@ class RunnerView {
     );
   }
 
+  private buildFooter(): HTMLElement | null {
+    if (this.markButton !== null) {
+      return h('div', { class: 'runner__footer' }, this.marks, this.markButton);
+    }
+    return this.hasCounters
+      ? h(
+          'div',
+          { class: 'runner__footer runner__footer--counters' },
+          this.setsBox.element,
+          this.roundsBox.element,
+        )
+      : null;
+  }
+
   private render(snapshot: SessionSnapshot): void {
     const { state, status } = snapshot;
     this.element.dataset['phase'] = status === 'ready' ? 'ready' : state.phase.kind;
     this.element.dataset['status'] = status;
     setText(this.phaseLabel, this.phaseText(snapshot));
     this.renderClock(snapshot);
-    setText(this.meta, metaText(state.phase, this.t));
     this.progress.style.setProperty(
       '--progress',
       phaseProgress(state.phase, state.phaseElapsedMs).toFixed(4),
     );
     setText(this.sub, this.subText(snapshot));
     this.renderMarks(snapshot);
+    this.renderCounters(snapshot);
     this.renderControls(snapshot);
   }
 
@@ -161,6 +177,16 @@ class RunnerView {
   /** For Time y cronómetro registran vueltas. */
   private usesLaps(): boolean {
     return this.kind === 'fortime' || this.kind === 'stopwatch';
+  }
+
+  /** Series restantes (abajo a la izquierda) y rondas restantes (abajo a la derecha). */
+  private renderCounters({ state, status }: SessionSnapshot): void {
+    if (!this.hasCounters) {
+      return;
+    }
+    const left = counters(this.plan, state, status === 'finished');
+    this.setsBox.update(left.sets);
+    this.roundsBox.update(left.rounds);
   }
 
   private renderMarks({ marks, status }: SessionSnapshot): void {

@@ -1,6 +1,6 @@
 import './ui/styles.css';
 import { registerSW } from 'virtual:pwa-register';
-import { TimerLibrary } from './application/library';
+import { seedStarterTimers, TimerLibrary } from './application/library';
 import type { ScreenAwake } from './application/ports';
 import { TimerSession } from './application/session';
 import { SettingsStore } from './application/settings';
@@ -11,7 +11,9 @@ import { BrowserSpeech, BrowserVibration, DeviceCuePlayer } from './infrastructu
 import { shareLink } from './infrastructure/share-link';
 import {
   LocalStorageSettingsRepository,
+  LocalStorageStarterFlag,
   LocalStorageTimerRepository,
+  type KeyValueStore,
   getBrowserStorage,
 } from './infrastructure/storage';
 import { intervalScheduler, randomId, systemClock } from './infrastructure/system';
@@ -52,11 +54,19 @@ function createUpdateChannel(): UpdateChannel {
   };
 }
 
+/** Biblioteca de temporizadores, con los iniciales (Tabata) guardados la primera vez. */
+async function createLibrary(storage: KeyValueStore): Promise<TimerLibrary> {
+  const library = new TimerLibrary(new LocalStorageTimerRepository(storage), systemClock, randomId);
+  await seedStarterTimers(library, new LocalStorageStarterFlag(storage));
+  return library;
+}
+
 /** Raíz de composición: único lugar donde se instancian y conectan las implementaciones. */
 async function bootstrap(outlet: HTMLElement): Promise<void> {
   const storage = getBrowserStorage();
   const settings = new SettingsStore(new LocalStorageSettingsRepository(storage));
   await settings.load();
+  const library = await createLibrary(storage);
 
   const i18n = new I18n(resolveLocale(settings.value.language, navigator.languages));
   const cuePlayer = new DeviceCuePlayer({
@@ -71,7 +81,7 @@ async function bootstrap(outlet: HTMLElement): Promise<void> {
   const ctx: AppContext = {
     i18n,
     settings,
-    library: new TimerLibrary(new LocalStorageTimerRepository(storage), systemClock, randomId),
+    library,
     screenAwake: createBrowserWakeLock(),
     updates: createUpdateChannel(),
     version: __APP_VERSION__,

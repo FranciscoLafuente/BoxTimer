@@ -1,3 +1,4 @@
+import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 /** Recoge errores de consola y violaciones de CSP durante cada prueba. */
@@ -42,4 +43,16 @@ export function toPayload(value: unknown): string {
   const bytes = new TextEncoder().encode(JSON.stringify(value));
   const binary = Array.from(bytes, (byte) => String.fromCharCode(byte)).join('');
   return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+}
+
+/** Elige un número desplazando de verdad la rueda de un campo de conteo (Rondas, Series…). */
+export async function pickCount(page: Page, id: string, value: number, min = 1): Promise<void> {
+  await page.locator(`#${id}`).click();
+  const wheel = page.locator('.wheel').first();
+  await wheel.evaluate((element, steps) => {
+    element.scrollTop =
+      steps * (element.querySelector('.wheel__row')?.getBoundingClientRect().height ?? 0);
+  }, value - min);
+  await expect(wheel).toHaveAttribute('aria-valuenow', String(value));
+  await page.getByRole('button', { name: 'Aceptar' }).click();
 }

@@ -4,8 +4,9 @@ import {
   LibraryFullError,
   MAX_SAVED_TIMERS,
   TimerLibrary,
+  seedStarterTimers,
 } from '../../src/application/library';
-import type { TimerRepository } from '../../src/application/ports';
+import type { StarterFlag, TimerRepository } from '../../src/application/ports';
 import { PRESETS } from '../helpers/presets';
 import type { SavedTimer } from '../../src/domain/types';
 import { FakeClock } from '../helpers/fakes';
@@ -113,5 +114,62 @@ describe('TimerLibrary', () => {
     await expect(library.save({ name: 'extra', config })).rejects.toBeInstanceOf(LibraryFullError);
     const existing = (await library.list())[0]!;
     await expect(library.save({ name: 'ok', config }, existing.id)).resolves.toBeDefined();
+  });
+});
+
+describe('seedStarterTimers', () => {
+  class MemoryFlag implements StarterFlag {
+    value = false;
+    isSet(): boolean {
+      return this.value;
+    }
+    set(): void {
+      this.value = true;
+    }
+  }
+
+  const build = (): { library: TimerLibrary; repository: MemoryRepository } => {
+    const repository = new MemoryRepository();
+    let counter = 0;
+    const library = new TimerLibrary(repository, new FakeClock(), () => `id-${String(++counter)}`);
+    return { library, repository };
+  };
+
+  it('guarda Tabata una sola vez como un temporizador normal', async () => {
+    const { library } = build();
+    const flag = new MemoryFlag();
+    await seedStarterTimers(library, flag);
+    const saved = await library.list();
+    expect(saved.map((item) => item.name)).toEqual(['Tabata']);
+    expect(saved[0]?.config).toEqual({
+      kind: 'intervals',
+      prepareSec: 10,
+      workSec: 20,
+      restSec: 10,
+      rounds: 8,
+      sets: 1,
+      setRestSec: 0,
+      cooldownSec: 0,
+    });
+    expect(flag.value).toBe(true);
+    // Si el usuario lo borra, no vuelve a aparecer.
+    await library.remove(saved[0]!.id);
+    await seedStarterTimers(library, flag);
+    expect(await library.list()).toHaveLength(0);
+  });
+
+  it('respeta los temporizadores que ya tenía el usuario', async () => {
+    const { library } = build();
+    await library.save({ name: 'Mío', config });
+    await seedStarterTimers(library, new MemoryFlag());
+    expect((await library.list()).map((item) => item.name)).toEqual(['Tabata', 'Mío']);
+  });
+
+  it('no falla si no se puede guardar y deja marcado el intento', async () => {
+    const { library, repository } = build();
+    repository.save = () => Promise.reject(new Error('lleno'));
+    const flag = new MemoryFlag();
+    await expect(seedStarterTimers(library, flag)).resolves.toBeUndefined();
+    expect(flag.value).toBe(true);
   });
 });

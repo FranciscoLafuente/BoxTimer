@@ -1,6 +1,6 @@
 import { formatSeconds } from '../../domain/time';
 import type { Translate } from '../../i18n';
-import { openTimePicker } from './time-picker';
+import { openNumberPicker, openTimePicker } from './picker';
 import { h, setText } from '../dom';
 
 export interface Field {
@@ -16,7 +16,12 @@ interface FieldChrome {
 }
 
 /** Estructura común: etiqueta, control y mensaje de error accesible. */
-function fieldChrome(id: string, label: string, control: HTMLElement): FieldChrome {
+function fieldChrome(
+  id: string,
+  label: string,
+  control: HTMLElement,
+  variant: 'row' | 'stacked' = 'row',
+): FieldChrome {
   const labelElement = h('span', { class: 'field__label', attrs: { id: `${id}-label` } }, label);
   const error = h('p', {
     class: 'field__error',
@@ -24,7 +29,10 @@ function fieldChrome(id: string, label: string, control: HTMLElement): FieldChro
   });
   const wrapper = h(
     'div',
-    { class: 'field', attrs: { role: 'group', 'aria-labelledby': `${id}-label` } },
+    {
+      class: `field field--${variant}`,
+      attrs: { role: 'group', 'aria-labelledby': `${id}-label` },
+    },
     labelElement,
     control,
     error,
@@ -45,22 +53,6 @@ function fieldChrome(id: string, label: string, control: HTMLElement): FieldChro
       });
     },
   };
-}
-
-function numberInput(id: string, ariaLabel: string, value: number, min: number): HTMLInputElement {
-  return h('input', {
-    class: 'input input--number',
-    attrs: {
-      id,
-      type: 'number',
-      inputmode: 'numeric',
-      min,
-      step: 1,
-      value,
-      'aria-label': ariaLabel,
-      autocomplete: 'off',
-    },
-  });
 }
 
 export function textField(options: {
@@ -87,7 +79,7 @@ export function textField(options: {
       },
     },
   });
-  const chrome = fieldChrome(options.id, options.label, input);
+  const chrome = fieldChrome(options.id, options.label, input, 'stacked');
   return { element: chrome.wrapper, setError: chrome.setError };
 }
 
@@ -139,48 +131,50 @@ export function durationField(options: {
   return { element: chrome.wrapper, setError: chrome.setError };
 }
 
-/** Contador entero con botones − y + grandes. */
+/**
+ * Número entero (rondas, series). Igual que la duración: un toque abre una rueda para elegirlo
+ * deslizando arriba o abajo.
+ */
 export function countField(options: {
   id: string;
   label: string;
   value: number;
   min: number;
   max: number;
-  decreaseLabel: string;
-  increaseLabel: string;
+  translate: Translate;
   onChange(value: number): void;
 }): Field {
-  const input = numberInput(options.id, options.label, options.value, options.min);
-  const emit = (): void => {
-    options.onChange(input.value === '' ? Number.NaN : Number(input.value));
-  };
-  const step = (delta: number): void => {
-    const next = Math.min(options.max, Math.max(options.min, (Number(input.value) || 0) + delta));
-    input.value = String(next);
-    emit();
-  };
-  input.addEventListener('input', emit);
-  const stepButton = (symbol: string, label: string, delta: number): HTMLButtonElement =>
-    h(
-      'button',
-      {
-        class: 'button button--icon',
-        attrs: { type: 'button', 'aria-label': `${label}: ${options.label}` },
-        on: {
-          click: () => {
-            step(delta);
+  let current = options.value;
+  const button = h('button', {
+    class: 'button duration__button',
+    attrs: { id: options.id, type: 'button', 'aria-haspopup': 'dialog' },
+    on: {
+      click: () => {
+        openNumberPicker({
+          title: options.label,
+          value: current,
+          min: options.min,
+          max: options.max,
+          translate: options.translate,
+          host: document.body,
+          onSelect: (value) => {
+            current = value;
+            show();
+            options.onChange(value);
           },
-        },
+          onClose: () => {
+            button.focus();
+          },
+        });
       },
-      symbol,
-    );
-  const control = h(
-    'div',
-    { class: 'counter' },
-    stepButton('−', options.decreaseLabel, -1),
-    input,
-    stepButton('+', options.increaseLabel, 1),
-  );
-  const chrome = fieldChrome(options.id, options.label, control);
+    },
+  });
+  const show = (): void => {
+    const text = String(current);
+    setText(button, text);
+    button.setAttribute('aria-label', `${options.label}: ${text}`);
+  };
+  show();
+  const chrome = fieldChrome(options.id, options.label, button);
   return { element: chrome.wrapper, setError: chrome.setError };
 }

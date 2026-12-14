@@ -28,6 +28,12 @@ export interface TimerRepository {
   save(timers: readonly SavedTimer[]): Promise<void>;
 }
 
+/** Recuerda que ya se ofrecieron los temporizadores iniciales (para no recrearlos si se borran). */
+export interface StarterFlag {
+  isSet(): boolean;
+  set(): void;
+}
+
 export interface SettingsRepository {
   load(): Promise<Settings>;
   save(settings: Settings): Promise<void>;

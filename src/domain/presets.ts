@@ -1,4 +1,4 @@
-import type { ConfigOf, TimerConfig, TimerKind } from './types';
+import type { ConfigOf, TimerConfig, TimerDraft, TimerKind } from './types';
 
 const DEFAULTS: { [K in TimerKind]: ConfigOf<K> } = {
   intervals: {
@@ -29,3 +29,20 @@ const DEFAULTS: { [K in TimerKind]: ConfigOf<K> } = {
 export function defaultConfig(kind: TimerKind): TimerConfig {
   return DEFAULTS[kind];
 }
+
+/** Temporizadores que acompañan a la app la primera vez: se guardan como uno más del usuario. */
+export const STARTER_TIMERS: readonly TimerDraft[] = [
+  {
+    name: 'Tabata',
+    config: {
+      kind: 'intervals',
+      prepareSec: 10,
+      workSec: 20,
+      restSec: 10,
+      rounds: 8,
+      sets: 1,
+      setRestSec: 0,
+      cooldownSec: 0,
+    },
+  },
+];
