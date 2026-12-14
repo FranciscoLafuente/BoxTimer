@@ -110,9 +110,6 @@ describe('format e issues', () => {
         t,
       ),
     ).toBe('Personalizado · 2 series · 8 rondas');
-    expect(describeConfig({ kind: 'amrap', prepareSec: 0, durationSec: 720 }, t)).toBe(
-      'AMRAP 12:00',
-    );
     expect(describeConfig({ kind: 'fortime', prepareSec: 0, capSec: 0 }, t)).toBe('Sin límite');
     expect(describeConfig({ kind: 'fortime', prepareSec: 0, capSec: 900 }, t)).toBe('Límite 15:00');
     expect(describeConfig({ kind: 'countdown', durationSec: 60 }, t)).toBe('Cuenta atrás 1:00');

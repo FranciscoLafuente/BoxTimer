@@ -53,7 +53,7 @@ describe('parseRoute', () => {
     ['#/', { name: 'home' }],
     ['#/ajustes', { name: 'settings' }],
     ['#/ejecutar', { name: 'run' }],
-    ['#/nuevo/amrap', { name: 'new', kind: 'amrap' }],
+    ['#/nuevo/fortime', { name: 'new', kind: 'fortime' }],
     ['#/nuevo/custom', { name: 'new', kind: 'custom' }],
     ['#/nuevo/stopwatch', { name: 'new', kind: 'stopwatch' }],
     ['#/editar/abc-123', { name: 'edit', id: 'abc-123' }],

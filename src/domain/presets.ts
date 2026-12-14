@@ -21,7 +21,6 @@ const DEFAULTS: { [K in TimerKind]: ConfigOf<K> } = {
     ],
   },
   emom: { kind: 'emom', prepareSec: 10, intervalSec: 60, rounds: 10 },
-  amrap: { kind: 'amrap', prepareSec: 10, durationSec: 10 * 60 },
   fortime: { kind: 'fortime', prepareSec: 10, capSec: 0 },
   countdown: { kind: 'countdown', durationSec: 60 },
   stopwatch: { kind: 'stopwatch' },

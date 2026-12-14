@@ -176,7 +176,7 @@ describe('TimerSession', () => {
   });
 
   it('reset devuelve al estado inicial y borra las marcas', () => {
-    const session = create({ kind: 'amrap', prepareSec: 0, durationSec: 60 });
+    const session = create({ kind: 'fortime', prepareSec: 0, capSec: 60 });
     session.start();
     advance(session, 10_000);
     session.addMark();
