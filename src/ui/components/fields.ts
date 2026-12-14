@@ -16,13 +16,24 @@ interface FieldChrome {
 }
 
 /** Estructura común: etiqueta, control y mensaje de error accesible. */
-function fieldChrome(
-  id: string,
-  label: string,
-  control: HTMLElement,
-  variant: 'row' | 'stacked' = 'row',
-): FieldChrome {
+function fieldChrome(parts: {
+  id: string;
+  label: string;
+  control: HTMLElement;
+  variant?: 'row' | 'stacked';
+  hint?: string | undefined;
+}): FieldChrome {
+  const { id, label, control, variant = 'row', hint } = parts;
   const labelElement = h('span', { class: 'field__label', attrs: { id: `${id}-label` } }, label);
+  // El nombre y su aclaración (p. ej. «0 = sin límite») forman un bloque a la izquierda.
+  const text = h(
+    'span',
+    { class: 'field__text' },
+    labelElement,
+    hint === undefined
+      ? null
+      : h('span', { class: 'field__hint', attrs: { id: `${id}-hint` } }, hint),
+  );
   const error = h('p', {
     class: 'field__error',
     attrs: { id: `${id}-error`, role: 'alert', hidden: true },
@@ -33,7 +44,7 @@ function fieldChrome(
       class: `field field--${variant}`,
       attrs: { role: 'group', 'aria-labelledby': `${id}-label` },
     },
-    labelElement,
+    text,
     control,
     error,
   );
@@ -79,7 +90,12 @@ export function textField(options: {
       },
     },
   });
-  const chrome = fieldChrome(options.id, options.label, input, 'stacked');
+  const chrome = fieldChrome({
+    id: options.id,
+    label: options.label,
+    control: input,
+    variant: 'stacked',
+  });
   return { element: chrome.wrapper, setError: chrome.setError };
 }
 
@@ -90,6 +106,7 @@ export function textField(options: {
 export function durationField(options: {
   id: string;
   label: string;
+  hint?: string;
   seconds: number;
   minSeconds: number;
   maxSeconds: number;
@@ -127,7 +144,12 @@ export function durationField(options: {
     button.setAttribute('aria-label', `${options.label}: ${text}`);
   };
   show();
-  const chrome = fieldChrome(options.id, options.label, button);
+  const chrome = fieldChrome({
+    id: options.id,
+    label: options.label,
+    control: button,
+    hint: options.hint,
+  });
   return { element: chrome.wrapper, setError: chrome.setError };
 }
 
@@ -138,6 +160,7 @@ export function durationField(options: {
 export function countField(options: {
   id: string;
   label: string;
+  hint?: string;
   value: number;
   min: number;
   max: number;
@@ -175,6 +198,11 @@ export function countField(options: {
     button.setAttribute('aria-label', `${options.label}: ${text}`);
   };
   show();
-  const chrome = fieldChrome(options.id, options.label, button);
+  const chrome = fieldChrome({
+    id: options.id,
+    label: options.label,
+    control: button,
+    hint: options.hint,
+  });
   return { element: chrome.wrapper, setError: chrome.setError };
 }

@@ -19,7 +19,7 @@ alojamiento y mantenimiento es 0 €.
 - Tiempos, rondas y series se eligen **deslizando ruedas**, sin teclado.
 - **Tabata** incluido de serie en «Mis temporizadores» (10 s preparación, 8 × 20 s trabajo / 10 s descanso); es un temporizador más: se edita, reordena y borra, y no vuelve a aparecer si se elimina.
 - Durante un entrenamiento por intervalos se muestran las **series** (izquierda) y **rondas** (derecha) que quedan.
-- Los iconos de la app se generan con `python3 tools/generate-icons.py` a partir de `tools/icon-source.png`.
+- Los iconos de la app son PNG con fondo transparente y se generan con `python3 tools/generate-icons.py` a partir de `tools/icon-source.png`.
 - Aviso al abrir la app cuando hay una versión nueva (Instalar / Cancelar).
 - Guardar temporizadores propios y ordenarlos con las flechas y **compartirlos por enlace** con los compañeros (la configuración
   viaja en el fragmento `#` de la URL: nunca se envía a ningún servidor y se pide confirmación al abrirla).

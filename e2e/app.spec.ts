@@ -245,3 +245,29 @@ test('Tabata viene de serie como un temporizador más y no vuelve si se borra', 
   await page.reload();
   await expect(page.locator('.card')).toHaveCount(0);
 });
+
+test('el manifiesto conserva la barra de estado y de navegación y usa el fondo oscuro', async ({
+  request,
+}) => {
+  const response = await request.get('/manifest.webmanifest');
+  const manifest = (await response.json()) as {
+    display: string;
+    background_color: string;
+    icons: { purpose?: string }[];
+  };
+  expect(manifest.display).toBe('standalone');
+  expect(manifest.background_color).toBe('#0b0f14');
+  expect(manifest.icons.map((icon) => icon.purpose)).toEqual(['any', 'any']);
+});
+
+test('los iconos de la app tienen fondo transparente (PNG con canal alfa)', async ({ page }) => {
+  await page.goto('/');
+  for (const file of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) {
+    // Byte 25 de la cabecera IHDR: tipo de color; 6 = RGBA.
+    const colorType = await page.evaluate(
+      async (url) => new Uint8Array(await (await fetch(url)).arrayBuffer())[25],
+      `/icons/${file}`,
+    );
+    expect(colorType, file).toBe(6);
+  }
+});

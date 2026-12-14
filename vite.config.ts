@@ -67,22 +67,17 @@ export default defineConfig({
         lang: 'es',
         start_url: base,
         scope: base,
-        // Pantalla completa: Android oculta la barra de estado y la de gestos al abrir la app instalada.
-        display: 'fullscreen',
+        // «standalone»: sin barra del navegador pero conservando la barra de estado y los botones
+        // de navegación de Android (en «fullscreen» se ocultaban).
+        display: 'standalone',
         orientation: 'any',
-        // Blanco, como el fondo del icono: es el color del splash al arrancar la app instalada.
-        background_color: '#ffffff',
+        // Color del splash al arrancar la app instalada: el mismo fondo oscuro fijo de la app.
+        background_color: THEME_COLOR,
         theme_color: THEME_COLOR,
         categories: ['health', 'fitness', 'sports'],
         icons: [
-          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-          {
-            src: 'icons/icon-maskable-512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'maskable',
-          },
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
         ],
       },
       workbox: {
