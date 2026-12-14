@@ -95,8 +95,7 @@ export function specField(t: Translate, request: SpecFieldRequest): Field {
     value,
     min: rule.min,
     max: rule.max,
-    decreaseLabel: t('editor.decrease'),
-    increaseLabel: t('editor.increase'),
+    translate: t,
     onChange,
   });
 }

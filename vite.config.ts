@@ -58,7 +58,7 @@ export default defineConfig({
       // "prompt": nunca recargar a mitad de un entrenamiento; el usuario decide cuándo actualizar.
       registerType: 'prompt',
       injectRegister: false,
-      includeAssets: ['icons/icon.svg', 'icons/apple-touch-icon.png'],
+      includeAssets: ['icons/icon-192.png', 'icons/apple-touch-icon.png'],
       manifest: {
         id: base,
         name: APP_NAME,
@@ -70,7 +70,8 @@ export default defineConfig({
         // Pantalla completa: Android oculta la barra de estado y la de gestos al abrir la app instalada.
         display: 'fullscreen',
         orientation: 'any',
-        background_color: THEME_COLOR,
+        // Blanco, como el fondo del icono: es el color del splash al arrancar la app instalada.
+        background_color: '#ffffff',
         theme_color: THEME_COLOR,
         categories: ['health', 'fitness', 'sports'],
         icons: [

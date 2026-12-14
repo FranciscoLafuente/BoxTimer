@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { compilePlan } from '../../src/domain/plan';
+import { stateAt } from '../../src/domain/progress';
 import { BLOCK_FIELDS, EDITOR_FIELDS } from '../../src/ui/views/editor-fields';
 import { BLOCK_RULES, FIELD_RULES } from '../../src/domain/validation';
 import { TIMER_KINDS } from '../../src/domain/types';
@@ -9,7 +10,7 @@ import {
   lapEntries,
   lapTimes,
   mainBlockStart,
-  metaText,
+  counters,
   phaseProgress,
 } from '../../src/ui/views/runner-model';
 import { describeConfig, totalDuration } from '../../src/ui/format';
@@ -47,22 +48,47 @@ describe('runner-model', () => {
     expect(clockSize('1:00:00')).toBe('long');
   });
 
-  it('metaText compone ronda y serie', () => {
-    const { t } = new I18n('es');
+  it('counters: series y rondas restantes según la fase', () => {
+    const plan = compilePlan({
+      kind: 'intervals',
+      prepareSec: 5,
+      workSec: 10,
+      restSec: 5,
+      rounds: 2,
+      sets: 2,
+      setRestSec: 8,
+      cooldownSec: 0,
+    });
+    const at = (ms: number, finished = false): ReturnType<typeof counters> =>
+      counters(plan, stateAt(plan, ms), finished);
+    expect(at(0)).toEqual({ sets: 2, rounds: 2 }); // preparación: el total
+    expect(at(5_000)).toEqual({ sets: 2, rounds: 2 }); // trabajo 1.ª ronda
+    expect(at(15_000)).toEqual({ sets: 2, rounds: 1 }); // descanso: la ronda 1 ya está hecha
+    expect(at(20_000)).toEqual({ sets: 2, rounds: 1 }); // trabajo 2.ª ronda
+    expect(at(30_000)).toEqual({ sets: 1, rounds: 0 }); // descanso entre series
+    expect(at(38_000)).toEqual({ sets: 1, rounds: 2 }); // 2.ª serie
+    expect(at(0, true)).toEqual({ sets: 0, rounds: 0 });
+  });
+
+  it('counters: sin series si solo hay una y sin contadores sin rondas', () => {
+    const emom = compilePlan({ kind: 'emom', prepareSec: 0, intervalSec: 60, rounds: 4 });
+    expect(counters(emom, stateAt(emom, 61_000), false)).toEqual({ sets: null, rounds: 3 });
+    const countdown = compilePlan({ kind: 'countdown', durationSec: 5 });
+    expect(counters(countdown, stateAt(countdown, 0), false)).toEqual({ sets: null, rounds: null });
+  });
+
+  it('counters: tras la última ronda (enfriamiento) todo a cero', () => {
     const plan = compilePlan({
       kind: 'intervals',
       prepareSec: 0,
       workSec: 10,
-      restSec: 5,
-      rounds: 3,
+      restSec: 0,
+      rounds: 1,
       sets: 2,
       setRestSec: 0,
-      cooldownSec: 0,
+      cooldownSec: 5,
     });
-    expect(metaText(plan.phases[0]!, t)).toBe('Ronda 1 de 3 · Serie 1 de 2');
-    const single = compilePlan({ kind: 'emom', prepareSec: 0, intervalSec: 60, rounds: 4 });
-    expect(metaText(single.phases[1]!, t)).toBe('Ronda 2 de 4');
-    expect(metaText(compilePlan({ kind: 'countdown', durationSec: 5 }).phases[0]!, t)).toBe('');
+    expect(counters(plan, stateAt(plan, 20_000), false)).toEqual({ sets: 0, rounds: 0 });
   });
 });
 

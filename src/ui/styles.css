@@ -266,19 +266,19 @@ p {
 }
 
 .pill--intervals {
-  --pill-bg: #1d4ed8;
+  --pill-bg: #c2410c;
 }
 .pill--emom {
-  --pill-bg: #be123c;
+  --pill-bg: #0f766e;
 }
 .pill--fortime {
-  --pill-bg: #047857;
+  --pill-bg: #4338ca;
 }
 .pill--countdown {
-  --pill-bg: #7e22ce;
+  --pill-bg: #be185d;
 }
 .pill--stopwatch {
-  --pill-bg: #0e7490;
+  --pill-bg: #475569;
 }
 
 .card-list {
@@ -368,27 +368,6 @@ p {
   border-color: var(--error);
 }
 
-.input--number {
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
-.duration,
-.counter {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.duration .input,
-.counter .input {
-  width: 5rem;
-}
-
-.duration__unit {
-  color: var(--muted);
-}
-
 /* Editor: columna centrada, con tarjetas de ancho contenido. */
 .editor {
   align-items: center;
@@ -398,14 +377,29 @@ p {
   width: min(19rem, 100%);
 }
 
-.editor .field {
+.editor .field--stacked {
   align-items: center;
   text-align: center;
 }
 
-.editor .duration,
-.editor .counter {
-  justify-content: center;
+/* Cada ajuste es una fila: el nombre a la izquierda y el valor elegido a la derecha. */
+.editor .field--row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+}
+
+.editor .field--row .field__label {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: left;
+}
+
+.editor .field--row .field__error {
+  flex: 1 1 100%;
+  text-align: left;
 }
 
 .editor .actions {
@@ -812,6 +806,37 @@ body:has(.runner) #app {
   color: #e5e7eb;
 }
 
+/* Contadores del pie: número grande y etiqueta debajo; series a la izquierda, rondas a la derecha. */
+.runner__footer--counters {
+  align-items: flex-end;
+}
+
+.runner__counter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  min-width: 5rem;
+}
+
+.runner__counter-value {
+  font-size: clamp(2.2rem, 9vmin, 3.6rem);
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.runner__counter-label {
+  font-size: 0.85rem;
+  color: #e5e7eb;
+}
+
+/* Sin contador (p. ej. series en un EMOM) conserva el hueco para que el otro no se mueva. */
+.runner .runner__counter[hidden] {
+  display: flex;
+  visibility: hidden;
+}
+
 /* Oculto conserva su hueco: ni el pie ni el reloj se mueven al aparecer. */
 .runner .runner__mark[hidden] {
   display: inline-flex;
@@ -868,6 +893,15 @@ body:has(.runner) #app {
     max-height: 40vh;
   }
 
+  /* En horizontal solo el número, sin etiqueta. */
+  .runner__counter-label {
+    display: none;
+  }
+
+  .runner__counter-value {
+    font-size: clamp(1.8rem, 11vh, 3rem);
+  }
+
   .runner .button--control {
     width: 4.25rem;
     height: 4.25rem;
@@ -894,7 +928,6 @@ body:has(.runner) #app {
     font-size: min(17vw, 44vh);
   }
 
-  .runner__meta,
   .runner__sub {
     min-height: 0;
     font-size: clamp(0.95rem, 5vh, 1.3rem);
@@ -994,7 +1027,8 @@ body:has(.runner) #app {
 /* ---------- Selector de tiempo con ruedas ---------- */
 
 .duration__button {
-  min-width: 7rem;
+  flex: 0 0 auto;
+  min-width: 5.5rem;
   font-size: 1.4rem;
   font-variant-numeric: tabular-nums;
 }

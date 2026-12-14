@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { stubWakeLock, toPayload, watchConsole } from './helpers';
+import { pickCount, stubWakeLock, toPayload, watchConsole } from './helpers';
 
 test('flujo completo: tipo, validación, ejecución, pausa y salida', async ({ page }) => {
   const problems = watchConsole(page);
@@ -10,10 +10,10 @@ test('flujo completo: tipo, validación, ejecución, pausa y salida', async ({ p
   await page.getByRole('button', { name: 'Intervalos', exact: true }).click();
   await expect(page.locator('.editor__total')).toHaveText('3:40');
 
-  await page.locator('#field-rounds').fill('0');
-  await expect(page.getByRole('button', { name: 'Empezar' })).toBeDisabled();
-  await expect(page.getByText('Debe estar entre 1 y 99')).toBeVisible();
-  await page.locator('#field-rounds').fill('8');
+  // Las rondas se eligen con rueda, como el tiempo: no hay teclado ni valores inválidos.
+  await expect(page.locator('#field-rounds')).toHaveText('5');
+  await pickCount(page, 'field-rounds', 8);
+  await expect(page.locator('#field-rounds')).toHaveText('8');
   await expect(page.getByRole('button', { name: 'Empezar' })).toBeEnabled();
 
   await page.getByRole('button', { name: 'Empezar' }).click();
@@ -108,7 +108,7 @@ test('guarda un temporizador y sobrevive a recargar la página', async ({ page }
   await expect(page.getByText('Guardado')).toBeVisible();
   await page.goto('/#/');
   await page.reload();
-  await expect(page.locator('.card')).toContainText('Mi WOD');
+  await expect(page.locator('.card__title')).toHaveText(['Mi WOD', 'Tabata']);
 });
 
 test('un enlace compartido se muestra como texto y solo se guarda tras confirmar', async ({
@@ -128,7 +128,10 @@ test('un enlace compartido se muestra como texto y solo se guarda tras confirmar
   await expect(page.locator('img')).toHaveCount(0);
   await expect(page.locator('.card')).toContainText('<img src=x onerror=alert(1)>');
   await page.getByRole('button', { name: 'Guardar en mis temporizadores' }).click();
-  await expect(page.locator('.card')).toHaveCount(1);
+  await expect(page.locator('.card__title')).toHaveText([
+    'WOD <img src=x onerror=alert(1)>',
+    'Tabata',
+  ]);
   expect(problems).toEqual([]);
 });
 
@@ -204,12 +207,13 @@ test('Mis temporizadores: iconos a la izquierda, flechas a la derecha y todo cab
     await page.goto('/#/nuevo/countdown');
   }
   await page.goto('/#/');
-  await expect(page.locator('.card__title')).toHaveText(['Tres', 'Dos', 'Uno']);
+  await expect(page.locator('.card__title')).toHaveText(['Tres', 'Dos', 'Uno', 'Tabata']);
   const cards = page.locator('.card');
   await expect(cards.nth(0).locator('.card__move')).toHaveCount(1);
   await expect(cards.nth(1).locator('.card__move')).toHaveCount(2);
-  await expect(cards.nth(2).locator('.card__move')).toHaveCount(1);
-  for (let index = 0; index < 3; index += 1) {
+  await expect(cards.nth(2).locator('.card__move')).toHaveCount(2);
+  await expect(cards.nth(3).locator('.card__move')).toHaveCount(1);
+  for (let index = 0; index < 4; index += 1) {
     const card = cards.nth(index);
     const [box, first, last] = await Promise.all([
       card.boundingBox(),
@@ -223,7 +227,21 @@ test('Mis temporizadores: iconos a la izquierda, flechas a la derecha y todo cab
     expect(last.x + last.width).toBeLessThanOrEqual(box.x + box.width);
   }
   await page.getByRole('button', { name: 'Bajar: Tres' }).click();
-  await expect(page.locator('.card__title')).toHaveText(['Dos', 'Tres', 'Uno']);
+  await expect(page.locator('.card__title')).toHaveText(['Dos', 'Tres', 'Uno', 'Tabata']);
   await page.reload();
-  await expect(page.locator('.card__title')).toHaveText(['Dos', 'Tres', 'Uno']);
+  await expect(page.locator('.card__title')).toHaveText(['Dos', 'Tres', 'Uno', 'Tabata']);
+});
+
+test('Tabata viene de serie como un temporizador más y no vuelve si se borra', async ({ page }) => {
+  await page.goto('/#/');
+  await expect(page.locator('.card__title')).toHaveText(['Tabata']);
+  await page.getByRole('button', { name: 'Editar: Tabata' }).click();
+  await expect(page.locator('.editor__total')).toHaveText('4:00');
+  await expect(page.locator('#field-rounds')).toHaveText('8');
+  await page.goto('/#/');
+  await page.getByRole('button', { name: 'Borrar: Tabata' }).click();
+  await page.locator('.card .button--danger').click();
+  await expect(page.locator('.card')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('.card')).toHaveCount(0);
 });

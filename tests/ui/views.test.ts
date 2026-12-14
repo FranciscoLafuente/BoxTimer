@@ -27,6 +27,15 @@ const type = (input: HTMLInputElement, value: string): void => {
   input.dispatchEvent(new Event('input', { bubbles: true }));
 };
 
+/** Elige un número en la rueda de un campo de conteo (abre la ventana, desliza y acepta). */
+function pickCount(root: HTMLElement, id: string, value: number, min = 1): void {
+  root.querySelector<HTMLButtonElement>(`#${id}`)!.click();
+  const wheel = document.querySelector<HTMLElement>('.wheel')!;
+  wheel.scrollTop = (value - min) * 44;
+  wheel.dispatchEvent(new Event('scroll'));
+  [...document.querySelectorAll('button')].find((b) => b.textContent === 'Aceptar')!.click();
+}
+
 let env: TestContext;
 beforeEach(() => {
   document.body.replaceChildren();
@@ -160,14 +169,10 @@ describe('vista de inicio', () => {
 describe('vista del editor', () => {
   it('abre un tipo nuevo, valida en vivo y arranca el entrenamiento', async () => {
     const view = (await createEditorView(env.ctx, { name: 'new', kind: 'intervals' }))!;
-    const rounds = view.element.querySelector<HTMLInputElement>('#field-rounds')!;
     expect(view.element.textContent).toContain('3:40');
+    expect(view.element.querySelector('#field-rounds')?.tagName).toBe('BUTTON');
 
-    type(rounds, '0');
-    expect(button(view.element, 'Empezar').disabled).toBe(true);
-    expect(view.element.textContent).toContain('Debe estar entre 1 y 99');
-
-    type(rounds, '2');
+    pickCount(view.element, 'field-rounds', 2);
     expect(view.element.textContent).toContain('1:25');
     button(view.element, 'Empezar').click();
     expect(env.ctx.pendingRun?.config).toMatchObject({ kind: 'intervals', rounds: 2 });
@@ -208,7 +213,7 @@ describe('vista del editor', () => {
     expect(timers[0]?.name).toBe('Mi WOD');
   });
 
-  it('rechaza un nombre vacío y los botones del contador respetan los límites', async () => {
+  it('rechaza un nombre vacío y la rueda de series respeta los límites', async () => {
     const view = (await createEditorView(env.ctx, { name: 'new', kind: 'intervals' }))!;
     button(view.element, 'Guardar').click();
     type(view.element.querySelector<HTMLInputElement>('#timer-name')!, '   ');
@@ -216,12 +221,10 @@ describe('vista del editor', () => {
     expect(panel.querySelector('button')!.disabled).toBe(true);
     expect(button(view.element, 'Empezar').disabled).toBe(false);
     expect(view.element.querySelector('#field-cooldownSec')).toBeNull();
-    const sets = view.element.querySelector<HTMLInputElement>('#field-sets')!;
-    type(sets, '99');
-    view.element
-      .querySelector<HTMLButtonElement>('button[aria-label^="Aumentar: Series"]')!
-      .click();
-    expect(sets.value).toBe('99');
+    pickCount(view.element, 'field-sets', 99);
+    expect(view.element.querySelector('#field-sets')?.textContent).toBe('99');
+    pickCount(view.element, 'field-sets', 500);
+    expect(view.element.querySelector('#field-sets')?.textContent).toBe('99');
   });
 
   it('Intervalos ofrece un acceso discreto al modo personalizado', async () => {
@@ -255,11 +258,7 @@ describe('vista del editor', () => {
     root.querySelector<HTMLButtonElement>('button[aria-label="Quitar serie 1"]')!.click();
     expect(blocks()).toHaveLength(2);
 
-    const rounds = root.querySelector<HTMLInputElement>('#field-b1-rounds')!;
-    type(rounds, '0');
-    expect(root.textContent).toContain('Debe estar entre 1 y 99');
-    expect(button(root, 'Empezar').disabled).toBe(true);
-    type(rounds, '3');
+    pickCount(root, 'field-b1-rounds', 3);
     button(root, 'Empezar').click();
     expect(env.ctx.pendingRun?.config).toEqual({
       kind: 'custom',
@@ -280,11 +279,11 @@ describe('vista del editor', () => {
       'block__title',
       'block__remove',
     ]);
-    type(root.querySelector<HTMLInputElement>('#field-b1-rounds')!, '7');
+    pickCount(root, 'field-b1-rounds', 7);
     root.querySelector<HTMLButtonElement>('button[aria-label="Duplicar serie 1"]')!.click();
     expect(root.querySelectorAll('.block')).toHaveLength(4);
-    expect(root.querySelector<HTMLInputElement>('#field-b2-rounds')!.value).toBe('7');
-    expect(root.querySelector<HTMLInputElement>('#field-b3-rounds')!.value).toBe('5');
+    expect(root.querySelector('#field-b2-rounds')?.textContent).toBe('7');
+    expect(root.querySelector('#field-b3-rounds')?.textContent).toBe('5');
     button(root, 'Empezar').click();
     const config = env.ctx.pendingRun?.config;
     expect(config?.kind === 'custom' && config.blocks.map((block) => block.workSec)).toEqual([
@@ -423,6 +422,57 @@ describe('vista de ejecución', () => {
     const warning = element.querySelector<HTMLElement>('.runner__warning')!;
     expect(warning.hidden).toBe(false);
     expect(warning.textContent).toContain('no puede mantener la pantalla encendida');
+  });
+
+  it('Intervalos muestra series a la izquierda y rondas a la derecha, con su etiqueta', () => {
+    const element = start({
+      name: 'Tabata',
+      config: {
+        kind: 'intervals',
+        prepareSec: 10,
+        workSec: 20,
+        restSec: 10,
+        rounds: 8,
+        sets: 2,
+        setRestSec: 30,
+        cooldownSec: 0,
+      },
+    });
+    const boxes = [...element.querySelectorAll('.runner__counter')];
+    expect(boxes.map((box) => box.className.includes('--sets'))).toEqual([true, false]);
+    expect(boxes.map((box) => box.textContent)).toEqual(['2Series restantes', '8Rondas restantes']);
+    button(element, 'Empezar').click();
+    env.clock.advance(10_000 + 20_000 + 10_000);
+    env.scheduler.run();
+    // Segunda ronda de la primera serie.
+    expect(
+      element.querySelector('.runner__counter--sets .runner__counter-value')?.textContent,
+    ).toBe('2');
+    expect(
+      element.querySelector('.runner__counter:not(.runner__counter--sets) .runner__counter-value')
+        ?.textContent,
+    ).toBe('7');
+    expect(element.querySelector('.runner__marks')).toBeNull();
+  });
+
+  it('una sola serie oculta el contador de series y For Time no usa contadores', () => {
+    const one = start({
+      name: 'T',
+      config: {
+        kind: 'intervals',
+        prepareSec: 0,
+        workSec: 20,
+        restSec: 10,
+        rounds: 3,
+        sets: 1,
+        setRestSec: 0,
+        cooldownSec: 0,
+      },
+    });
+    expect(one.querySelector<HTMLElement>('.runner__counter--sets')?.hidden).toBe(true);
+    document.body.replaceChildren();
+    const lap = start({ name: 'F', config: { kind: 'fortime', prepareSec: 0, capSec: 0 } });
+    expect(lap.querySelector('.runner__counter')).toBeNull();
   });
 
   it('For Time registra vueltas y termina a mano', () => {

@@ -1,6 +1,7 @@
 import type { SavedTimer, TimerDraft } from '../domain/types';
 import { parseTimerDraft } from '../domain/validation';
-import type { Clock, IdGenerator, TimerRepository } from './ports';
+import { STARTER_TIMERS } from '../domain/presets';
+import type { Clock, IdGenerator, StarterFlag, TimerRepository } from './ports';
 
 export const MAX_SAVED_TIMERS = 100;
 
@@ -81,4 +82,23 @@ export class TimerLibrary {
     const existing = await this.repository.list();
     await this.repository.save(existing.filter((timer) => timer.id !== id));
   }
+}
+
+/**
+ * Guarda los temporizadores iniciales (p. ej. Tabata) una sola vez. Quedan como los del usuario:
+ * se pueden editar, reordenar y borrar, y no vuelven a aparecer aunque se borren.
+ */
+export async function seedStarterTimers(library: TimerLibrary, flag: StarterFlag): Promise<void> {
+  if (flag.isSet()) {
+    return;
+  }
+  try {
+    // En orden inverso: el primero de la lista queda arriba.
+    for (const draft of [...STARTER_TIMERS].reverse()) {
+      await library.save(draft);
+    }
+  } catch {
+    // Biblioteca llena o sin almacenamiento: la app funciona igual sin los iniciales.
+  }
+  flag.set();
 }
