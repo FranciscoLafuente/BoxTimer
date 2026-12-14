@@ -37,7 +37,7 @@ export type IdGenerator = () => string;
 
 export type WakeLockStatus = 'inactive' | 'active' | 'unsupported' | 'denied';
 
-/** Mantiene la pantalla encendida mientras dura un entrenamiento. */
+/** Mantiene la pantalla encendida mientras la app está en primer plano. */
 export interface ScreenAwake {
   readonly status: WakeLockStatus;
   start(): Promise<void>;

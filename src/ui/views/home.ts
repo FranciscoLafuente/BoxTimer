@@ -3,7 +3,9 @@ import type { SavedTimer, TimerKind } from '../../domain/types';
 import { TIMER_KINDS } from '../../domain/types';
 import type { MessageKey, Translate } from '../../i18n';
 import type { AppContext, View } from '../context';
+import { iconButton } from '../components/icon-button';
 import { h, replaceChildren, setText } from '../dom';
+import { icon } from '../icons';
 import { describeConfig, totalDuration } from '../format';
 import { routeHash } from '../routes';
 import { EDITOR_FIELDS } from './editor-fields';
@@ -31,13 +33,28 @@ class HomeView {
     this.unsubscribe();
   }
 
-  async load(): Promise<void> {
+  /** `moved`: temporizador que acaba de cambiar de sitio; conserva el foco para seguir moviéndolo. */
+  async load(movedId?: string, direction?: 'up' | 'down'): Promise<void> {
     const timers = await this.ctx.library.list();
     const items =
       timers.length === 0
         ? [h('li', { class: 'muted' }, this.t('home.empty'))]
-        : timers.map((timer) => this.timerCard(timer));
+        : timers.map((timer, index) =>
+            this.timerCard(timer, { first: index === 0, last: index === timers.length - 1 }),
+          );
     replaceChildren(this.savedList, ...items);
+    if (movedId !== undefined && direction !== undefined) {
+      this.focusMove(movedId, direction);
+    }
+  }
+
+  private focusMove(id: string, direction: 'up' | 'down'): void {
+    const card = [...this.savedList.children].find((item) => item.getAttribute('data-id') === id);
+    const other = direction === 'up' ? 'down' : 'up';
+    (
+      card?.querySelector<HTMLElement>(`[data-move="${direction}"]`) ??
+      card?.querySelector<HTMLElement>(`[data-move="${other}"]`)
+    )?.focus();
   }
 
   private buildLayout(): HTMLElement {
@@ -113,30 +130,43 @@ class HomeView {
     this.ctx.navigate(routeHash.newTimer(kind));
   }
 
-  private timerCard(timer: SavedTimer): HTMLElement {
+  private timerCard(timer: SavedTimer, position: { first: boolean; last: boolean }): HTMLElement {
     const total = totalDuration(timer.config);
     const summary = [
       describeConfig(timer.config, this.t),
       total === null ? null : this.t('summary.total', { time: total }),
     ];
+    const name = timer.name;
+    const act = (key: MessageKey): string => `${this.t(key)}: ${name}`;
     return h(
       'li',
-      { class: 'card' },
-      h('h3', { class: 'card__title' }, timer.name),
+      { class: 'card', attrs: { 'data-id': timer.id } },
+      h('h3', { class: 'card__title' }, name),
       h('p', { class: 'card__summary' }, summary.filter((part) => part !== null).join(' · ')),
       h(
         'div',
         { class: 'card__actions' },
-        this.actionButton('action.start', 'button button--primary', () => {
-          this.run(timer);
-        }),
-        this.actionButton('action.edit', 'button', () => {
-          this.ctx.navigate(routeHash.edit(timer.id));
-        }),
-        this.actionButton('action.share', 'button', () => {
-          void this.share(timer);
-        }),
-        this.deleteButton(timer),
+        h(
+          'div',
+          { class: 'card__group' },
+          iconButton('play', act('action.start'), 'button--primary', () => {
+            this.run(timer);
+          }),
+          iconButton('edit', act('action.edit'), '', () => {
+            this.ctx.navigate(routeHash.edit(timer.id));
+          }),
+          iconButton('share', act('action.share'), '', () => {
+            void this.share(timer);
+          }),
+          this.deleteButton(timer),
+        ),
+        h(
+          'div',
+          { class: 'card__group' },
+          // El primero no puede subir y el último no puede bajar; con uno solo no hay flechas.
+          position.first ? null : this.moveButton(timer, 'up'),
+          position.last ? null : this.moveButton(timer, 'down'),
+        ),
       ),
     );
   }
@@ -149,15 +179,25 @@ class HomeView {
     );
   }
 
+  private moveButton(timer: SavedTimer, direction: 'up' | 'down'): HTMLButtonElement {
+    const key = direction === 'up' ? 'action.moveUp' : 'action.moveDown';
+    const button = iconButton(direction, `${this.t(key)}: ${timer.name}`, 'card__move', () => {
+      void this.ctx.library.move(timer.id, direction).then(() => this.load(timer.id, direction));
+    });
+    button.dataset['move'] = direction;
+    return button;
+  }
+
   /** Borrado en dos pasos (sin diálogos modales): el primer toque pide confirmación. */
   private deleteButton(timer: SavedTimer): HTMLButtonElement {
     let armed: ReturnType<typeof setTimeout> | undefined;
-    const button = this.actionButton('action.delete', 'button button--danger', () => {
+    const label = `${this.t('action.delete')}: ${timer.name}`;
+    const button = iconButton('trash', label, 'button--danger-outline', () => {
       if (armed === undefined) {
-        setText(button, this.t('action.confirmDelete'));
+        this.setDeleteArmed(button, true, `${this.t('action.confirmDelete')}: ${timer.name}`);
         armed = setTimeout(() => {
           armed = undefined;
-          setText(button, this.t('action.delete'));
+          this.setDeleteArmed(button, false, label);
         }, DELETE_CONFIRM_MS);
         return;
       }
@@ -165,6 +205,13 @@ class HomeView {
       void this.ctx.library.remove(timer.id).then(() => this.load());
     });
     return button;
+  }
+
+  private setDeleteArmed(button: HTMLButtonElement, armed: boolean, label: string): void {
+    button.classList.toggle('button--danger', armed);
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    button.replaceChildren(icon(armed ? 'check' : 'trash'));
   }
 
   private run(timer: SavedTimer): void {

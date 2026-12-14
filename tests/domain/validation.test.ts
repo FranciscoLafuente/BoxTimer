@@ -91,6 +91,20 @@ describe('parseTimerConfig', () => {
   });
 });
 
+describe('parseTimerConfig - AMRAP heredado', () => {
+  it('lee un AMRAP guardado como For Time con ese tiempo como límite', () => {
+    const result = parseTimerConfig({ kind: 'amrap', prepareSec: 10, durationSec: 720 });
+    expect(result).toEqual({
+      ok: true,
+      value: { kind: 'fortime', prepareSec: 10, capSec: 720 },
+    });
+  });
+
+  it('un AMRAP con datos inválidos sigue siendo inválido', () => {
+    expect(parseTimerConfig({ kind: 'amrap', prepareSec: 10, durationSec: 'x' }).ok).toBe(false);
+  });
+});
+
 describe('parseTimerConfig - custom', () => {
   const block = { rounds: 5, workSec: 40, restSec: 20, blockRestSec: 30 };
 

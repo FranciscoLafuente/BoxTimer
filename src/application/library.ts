@@ -26,10 +26,12 @@ export class TimerLibrary {
     private readonly newId: IdGenerator,
   ) {}
 
-  /** Más recientes primero. */
+  /**
+   * En el orden elegido por el usuario (el primero, arriba). El repositorio guarda la lista con
+   * el primero al final, de modo que lo nuevo se añade al final y aparece arriba.
+   */
   async list(): Promise<readonly SavedTimer[]> {
-    const timers = await this.repository.list();
-    return [...timers].sort((a, b) => b.updatedAt - a.updatedAt);
+    return [...(await this.repository.list())].reverse();
   }
 
   async get(id: string): Promise<SavedTimer | undefined> {
@@ -52,9 +54,27 @@ export class TimerLibrary {
       updatedAt: this.clock.now(),
       ...parsed.value,
     };
-    const others = existing.filter((timer) => timer.id !== saved.id);
-    await this.repository.save([...others, saved]);
+    // Al editar se conserva la posición que el usuario le dio; los nuevos aparecen arriba.
+    const stored = isUpdate
+      ? existing.map((timer) => (timer.id === saved.id ? saved : timer))
+      : [...existing, saved];
+    await this.repository.save(stored);
     return saved;
+  }
+
+  /** Sube o baja un temporizador una posición; no hace nada si ya está en el extremo. */
+  async move(id: string, direction: 'up' | 'down'): Promise<void> {
+    const ordered = [...(await this.list())];
+    const index = ordered.findIndex((timer) => timer.id === id);
+    const target = direction === 'up' ? index - 1 : index + 1;
+    const current = ordered[index];
+    const other = ordered[target];
+    if (current === undefined || other === undefined) {
+      return;
+    }
+    ordered[index] = other;
+    ordered[target] = current;
+    await this.repository.save(ordered.reverse());
   }
 
   async remove(id: string): Promise<void> {

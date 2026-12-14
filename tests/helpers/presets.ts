@@ -36,8 +36,6 @@ export const PRESETS: readonly Preset[] = [
   },
   { id: 'emom10', config: { kind: 'emom', prepareSec: 10, intervalSec: 60, rounds: 10 } },
   { id: 'emom20', config: { kind: 'emom', prepareSec: 10, intervalSec: 60, rounds: 20 } },
-  { id: 'amrap12', config: { kind: 'amrap', prepareSec: 10, durationSec: 12 * 60 } },
-  { id: 'amrap20', config: { kind: 'amrap', prepareSec: 10, durationSec: 20 * 60 } },
   { id: 'fortime15', config: { kind: 'fortime', prepareSec: 10, capSec: 15 * 60 } },
   { id: 'stopwatch', config: { kind: 'fortime', prepareSec: 0, capSec: 0 } },
   { id: 'rest60', config: { kind: 'countdown', durationSec: 60 } },

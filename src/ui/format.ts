@@ -23,8 +23,6 @@ export function describeConfig(config: TimerConfig, t: Translate): string {
         interval: formatSeconds(config.intervalSec),
         rounds: config.rounds,
       });
-    case 'amrap':
-      return t('summary.amrap', { duration: formatSeconds(config.durationSec) });
     case 'fortime':
       return config.capSec > 0
         ? t('summary.fortime', { cap: formatSeconds(config.capSec) })

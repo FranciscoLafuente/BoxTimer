@@ -5,7 +5,7 @@ test('flujo completo: tipo, validación, ejecución, pausa y salida', async ({ p
   const problems = watchConsole(page);
   await stubWakeLock(page, 'granted');
   await page.goto('/');
-  await expect(page.locator('.pill')).toHaveCount(6);
+  await expect(page.locator('.pill')).toHaveCount(5);
   await expect(page.getByText('Plantillas')).toHaveCount(0);
   await page.getByRole('button', { name: 'Intervalos', exact: true }).click();
   await expect(page.locator('.editor__total')).toHaveText('3:40');
@@ -98,17 +98,17 @@ test('avisa en pantalla si no se puede mantener la pantalla encendida', async ({
 });
 
 test('guarda un temporizador y sobrevive a recargar la página', async ({ page }) => {
-  await page.goto('/#/nuevo/amrap');
+  await page.goto('/#/nuevo/fortime');
   // El nombre no aparece hasta pulsar «Guardar».
   await expect(page.locator('#timer-name')).toBeHidden();
   await page.getByRole('button', { name: 'Guardar' }).click();
   await expect(page.locator('#timer-name')).toBeFocused();
-  await page.locator('#timer-name').fill('Mi AMRAP');
+  await page.locator('#timer-name').fill('Mi WOD');
   await page.locator('.editor__save').getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByText('Guardado')).toBeVisible();
   await page.goto('/#/');
   await page.reload();
-  await expect(page.locator('.card')).toContainText('Mi AMRAP');
+  await expect(page.locator('.card')).toContainText('Mi WOD');
 });
 
 test('un enlace compartido se muestra como texto y solo se guarda tras confirmar', async ({
@@ -120,7 +120,7 @@ test('un enlace compartido se muestra como texto y solo se guarda tras confirmar
     toPayload({
       v: 1,
       name: 'WOD <img src=x onerror=alert(1)>',
-      config: { kind: 'amrap', prepareSec: 10, durationSec: 720 },
+      config: { kind: 'fortime', prepareSec: 10, capSec: 720 },
     }),
   );
   await page.goto(`/#/importar/${payload}`);
@@ -166,4 +166,64 @@ test('funciona sin conexión gracias al service worker', async ({ page, context 
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'BoxTimer' })).toBeVisible();
+});
+
+test('el tiempo se elige con ruedas deslizantes, sin teclado', async ({ page }) => {
+  await page.goto('/#/nuevo/countdown');
+  const field = page.getByRole('button', { name: /^Duración: / });
+  await expect(field).toHaveText('1:00');
+  await field.click();
+  const minutes = page.locator('.wheel').nth(0);
+  const seconds = page.locator('.wheel').nth(1);
+  // Se desliza de verdad: scroll-snap deja la fila elegida en el centro.
+  await minutes.evaluate((wheel) => {
+    wheel.scrollTop = 4 * (wheel.querySelector('.wheel__row')?.getBoundingClientRect().height ?? 0);
+  });
+  await seconds.evaluate((wheel) => {
+    wheel.scrollTop =
+      25 * (wheel.querySelector('.wheel__row')?.getBoundingClientRect().height ?? 0);
+  });
+  await expect(minutes).toHaveAttribute('aria-valuenow', '4');
+  await expect(seconds).toHaveAttribute('aria-valuenow', '25');
+  await page.getByRole('button', { name: 'Aceptar' }).click();
+  await expect(field).toHaveText('4:25');
+  await expect(page.locator('.editor__total')).toHaveText('4:25');
+});
+
+test('Mis temporizadores: iconos a la izquierda, flechas a la derecha y todo cabe', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/#/nuevo/countdown');
+  for (const name of ['Uno', 'Dos', 'Tres']) {
+    await page.getByRole('button', { name: 'Guardar' }).click();
+    await page.locator('#timer-name').fill(name);
+    await page.locator('.editor__save').getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.getByText('Guardado')).toBeVisible();
+    await page.goto('/#/');
+    await page.goto('/#/nuevo/countdown');
+  }
+  await page.goto('/#/');
+  await expect(page.locator('.card__title')).toHaveText(['Tres', 'Dos', 'Uno']);
+  const cards = page.locator('.card');
+  await expect(cards.nth(0).locator('.card__move')).toHaveCount(1);
+  await expect(cards.nth(1).locator('.card__move')).toHaveCount(2);
+  await expect(cards.nth(2).locator('.card__move')).toHaveCount(1);
+  for (let index = 0; index < 3; index += 1) {
+    const card = cards.nth(index);
+    const [box, first, last] = await Promise.all([
+      card.boundingBox(),
+      card.locator('.card__group').first().boundingBox(),
+      card.locator('.card__group').last().boundingBox(),
+    ]);
+    if (box === null || first === null || last === null) {
+      throw new Error('La tarjeta no se ha maquetado');
+    }
+    expect(first.x).toBeLessThan(last.x);
+    expect(last.x + last.width).toBeLessThanOrEqual(box.x + box.width);
+  }
+  await page.getByRole('button', { name: 'Bajar: Tres' }).click();
+  await expect(page.locator('.card__title')).toHaveText(['Dos', 'Tres', 'Uno']);
+  await page.reload();
+  await expect(page.locator('.card__title')).toHaveText(['Dos', 'Tres', 'Uno']);
 });

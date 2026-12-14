@@ -66,6 +66,32 @@ describe('TimerLibrary', () => {
     expect((await library.list()).map((timer) => timer.name)).toEqual(['B', 'A']);
   });
 
+  it('lista primero el último guardado y editar no cambia su posición', async () => {
+    const first = await library.save({ name: 'A', config });
+    await library.save({ name: 'B', config });
+    clock.advance(1000);
+    await library.save({ name: 'A2', config }, first.id);
+    expect((await library.list()).map((timer) => timer.name)).toEqual(['B', 'A2']);
+  });
+
+  it('mueve un temporizador arriba y abajo y no sale de los extremos', async () => {
+    await library.save({ name: 'A', config });
+    await library.save({ name: 'B', config });
+    await library.save({ name: 'C', config });
+    const names = async (): Promise<string[]> => (await library.list()).map((timer) => timer.name);
+    expect(await names()).toEqual(['C', 'B', 'A']);
+    await library.move('id-1', 'up');
+    expect(await names()).toEqual(['C', 'A', 'B']);
+    await library.move('id-1', 'up');
+    await library.move('id-1', 'up');
+    expect(await names()).toEqual(['A', 'C', 'B']);
+    await library.move('id-2', 'down');
+    await library.move('id-2', 'down');
+    expect(await names()).toEqual(['A', 'C', 'B']);
+    await library.move('inexistente', 'down');
+    expect(await names()).toEqual(['A', 'C', 'B']);
+  });
+
   it('borra por id', async () => {
     const saved = await library.save({ name: 'A', config });
     await library.remove(saved.id);

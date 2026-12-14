@@ -14,7 +14,8 @@ import type { TestContext } from '../helpers/context';
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 const button = (root: HTMLElement, text: string): HTMLButtonElement => {
   const found = [...root.querySelectorAll('button')].find(
-    (item) => item.textContent.includes(text) || item.getAttribute('aria-label') === text,
+    (item) =>
+      item.textContent.includes(text) || (item.getAttribute('aria-label') ?? '').startsWith(text),
   );
   if (found === undefined) {
     throw new Error(`No se encontró el botón "${text}"`);
@@ -39,7 +40,6 @@ describe('vista de inicio', () => {
     expect(pills.map((pill) => pill.textContent)).toEqual([
       'Intervalos',
       'EMOM',
-      'AMRAP',
       'For Time',
       'Cuenta atrás',
       'Cronómetro',
@@ -85,12 +85,67 @@ describe('vista de inicio', () => {
 
     const remove = button(view.element, 'Borrar');
     remove.click();
-    expect(remove.textContent).toBe('Confirmar borrado');
+    expect(remove.getAttribute('aria-label')).toBe('Confirmar borrado: Mi <b>WOD</b>');
     expect(await env.ctx.library.list()).toHaveLength(1);
     remove.click();
     await flush();
     expect(await env.ctx.library.list()).toHaveLength(0);
     view.dispose?.();
+  });
+
+  it('los botones de cada tarjeta son iconos con nombre accesible y van a la izquierda', async () => {
+    await env.ctx.library.save({ name: 'A', config: PRESETS[0]!.config });
+    const view = await createHomeView(env.ctx);
+    const groups = view.element.querySelectorAll('.card__group');
+    const left = [...(groups[0]?.querySelectorAll('button') ?? [])];
+    expect(left.map((item) => item.getAttribute('aria-label'))).toEqual([
+      'Iniciar: A',
+      'Editar: A',
+      'Compartir: A',
+      'Borrar: A',
+    ]);
+    left.forEach((item) => {
+      expect(item.textContent).toBe('');
+      expect(item.querySelector('svg')).not.toBeNull();
+    });
+  });
+
+  it('sube y baja temporizadores; sin flechas con uno solo y sin subir el primero ni bajar el último', async () => {
+    await env.ctx.library.save({ name: 'A', config: PRESETS[0]!.config });
+    const alone = await createHomeView(env.ctx);
+    expect(alone.element.querySelector('.card__move')).toBeNull();
+
+    await env.ctx.library.save({ name: 'B', config: PRESETS[0]!.config });
+    await env.ctx.library.save({ name: 'C', config: PRESETS[0]!.config });
+    const view = await createHomeView(env.ctx);
+    document.body.appendChild(view.element);
+    const titles = (): (string | null | undefined)[] =>
+      [...view.element.querySelectorAll('.card')].map(
+        (card) => card.querySelector('.card__title')?.textContent,
+      );
+    const arrows = (index: number): (string | undefined)[] =>
+      [
+        ...(view.element.querySelectorAll('.card')[index]?.querySelectorAll('.card__move') ?? []),
+      ].map((item) => (item as HTMLElement).dataset['move']);
+    expect(titles()).toEqual(['C', 'B', 'A']);
+    expect(arrows(0)).toEqual(['down']);
+    expect(arrows(1)).toEqual(['up', 'down']);
+    expect(arrows(2)).toEqual(['up']);
+
+    button(view.element, 'Bajar: C').click();
+    await flush();
+    expect(titles()).toEqual(['B', 'C', 'A']);
+    expect(document.activeElement).toBe(button(view.element, 'Bajar: C'));
+    button(view.element, 'Subir: A').click();
+    await flush();
+    expect(titles()).toEqual(['B', 'A', 'C']);
+    // El orden se conserva al volver a abrir la pantalla.
+    const again = await createHomeView(env.ctx);
+    expect([...again.element.querySelectorAll('.card__title')].map((t) => t.textContent)).toEqual([
+      'B',
+      'A',
+      'C',
+    ]);
   });
 
   it('comparte y avisa al copiar el enlace', async () => {
@@ -134,23 +189,23 @@ describe('vista del editor', () => {
   });
 
   it('pide el nombre solo al guardar y luego actualiza el mismo temporizador', async () => {
-    const view = (await createEditorView(env.ctx, { name: 'new', kind: 'amrap' }))!;
+    const view = (await createEditorView(env.ctx, { name: 'new', kind: 'fortime' }))!;
     const panel = view.element.querySelector<HTMLElement>('.editor__save')!;
     const confirm = (): HTMLButtonElement => panel.querySelector('button')!;
     button(view.element, 'Guardar').click();
     expect(panel.hidden).toBe(false);
-    expect(panel.querySelector<HTMLInputElement>('#timer-name')!.value).toBe('AMRAP');
+    expect(panel.querySelector<HTMLInputElement>('#timer-name')!.value).toBe('For Time');
     confirm().click();
     await flush();
     expect(panel.hidden).toBe(true);
     expect(view.element.textContent).toContain('Guardado');
     button(view.element, 'Guardar').click();
-    type(view.element.querySelector<HTMLInputElement>('#timer-name')!, 'Mi AMRAP');
+    type(view.element.querySelector<HTMLInputElement>('#timer-name')!, 'Mi WOD');
     confirm().click();
     await flush();
     const timers = await env.ctx.library.list();
     expect(timers).toHaveLength(1);
-    expect(timers[0]?.name).toBe('Mi AMRAP');
+    expect(timers[0]?.name).toBe('Mi WOD');
   });
 
   it('rechaza un nombre vacío y los botones del contador respetan los límites', async () => {
@@ -174,7 +229,7 @@ describe('vista del editor', () => {
     expect(view.element.querySelector('.block')).toBeNull();
     button(view.element, 'Personalizar series').click();
     expect(env.navigations.at(-1)).toBe('#/nuevo/custom');
-    for (const kind of ['emom', 'amrap'] as const) {
+    for (const kind of ['emom', 'fortime'] as const) {
       const other = (await createEditorView(env.ctx, { name: 'new', kind }))!;
       expect(other.element.textContent).not.toContain('Personalizar series');
     }
@@ -293,7 +348,7 @@ describe('vista de ajustes', () => {
 
   it('usa el mismo botón de volver que el editor y la pantalla de ejecución', async () => {
     const settings = createSettingsView(env.ctx).element;
-    const editor = (await createEditorView(env.ctx, { name: 'new', kind: 'amrap' }))!.element;
+    const editor = (await createEditorView(env.ctx, { name: 'new', kind: 'fortime' }))!.element;
     env.ctx.pendingRun = { name: 'x', config: { kind: 'countdown', durationSec: 5 } };
     const runner = createRunnerView(env.ctx)!.element;
     const backs = [settings, editor, runner].map((root) =>
@@ -358,7 +413,8 @@ describe('vista de ejecución', () => {
     env.clock.advance(3_000);
     env.scheduler.run();
     expect(element.querySelector('.runner__phase')?.textContent).toBe('¡Terminado!');
-    expect(env.screenAwake.stops).toBeGreaterThan(0);
+    // La pantalla sigue encendida tras terminar: la app la mantiene mientras esté en primer plano.
+    expect(env.screenAwake.stops).toBe(0);
   });
 
   it('avisa si el navegador no puede mantener la pantalla encendida', () => {
@@ -369,15 +425,7 @@ describe('vista de ejecución', () => {
     expect(warning.textContent).toContain('no puede mantener la pantalla encendida');
   });
 
-  it('AMRAP cuenta rondas y For Time registra vueltas y termina a mano', () => {
-    const amrap = start({ name: 'A', config: { kind: 'amrap', prepareSec: 0, durationSec: 60 } });
-    button(amrap, 'Empezar').click();
-    button(amrap, '+1 ronda').click();
-    button(amrap, '+1 ronda').click();
-    expect(amrap.querySelector('.runner__rounds')?.textContent).toBe('Rondas: 2');
-
-    document.body.replaceChildren();
-    env = createTestContext();
+  it('For Time registra vueltas y termina a mano', () => {
     const forTime = start({ name: 'F', config: { kind: 'fortime', prepareSec: 0, capSec: 0 } });
     button(forTime, 'Empezar').click();
     env.clock.advance(65_000);

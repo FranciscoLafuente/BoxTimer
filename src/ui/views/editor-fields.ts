@@ -37,7 +37,6 @@ export const EDITOR_FIELDS: Record<TimerKind, readonly FieldSpec[]> = {
     duration('intervalSec', 'field.intervalSec'),
     count('rounds', 'field.emomRounds'),
   ],
-  amrap: [duration('prepareSec', 'field.prepareSec'), duration('durationSec', 'field.durationSec')],
   fortime: [duration('prepareSec', 'field.prepareSec'), duration('capSec', 'field.capSec')],
   countdown: [duration('durationSec', 'field.durationSec')],
   stopwatch: [],
@@ -85,8 +84,9 @@ export function specField(t: Translate, request: SpecFieldRequest): Field {
     return durationField({
       ...base,
       seconds: value,
-      minutesLabel: t('editor.minutes'),
-      secondsLabel: t('editor.seconds'),
+      minSeconds: rule.min,
+      maxSeconds: rule.max,
+      translate: t,
       onChange,
     });
   }

@@ -4,14 +4,7 @@ import { stubWakeLock } from './helpers';
 
 /** Pantalla de ejecución: controles, vueltas, intervalos personalizados y ajuste sin scroll. */
 
-test('AMRAP cuenta rondas y el cronómetro registra vueltas y termina', async ({ page }) => {
-  await page.goto('/#/nuevo/amrap');
-  await page.getByRole('button', { name: 'Empezar' }).click();
-  await page.getByRole('button', { name: 'Empezar' }).click();
-  // Durante la preparación todavía no se pueden contar rondas: el «+» no se ve.
-  await expect(page.getByRole('button', { name: '+1 ronda' })).toBeHidden();
-  await expect(page.locator('.runner__rounds')).toHaveText('Rondas: 0');
-
+test('el cronómetro registra vueltas y termina', async ({ page }) => {
   // El cronómetro no tiene parámetros: la pastilla abre directamente la pantalla de ejecución.
   await page.goto('/');
   await page.getByRole('button', { name: 'Cronómetro' }).click();
@@ -146,7 +139,7 @@ for (const viewport of VIEWPORTS) {
   }) => {
     await stubWakeLock(page, 'denied'); // el aviso es el caso con más contenido
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
-    for (const pill of ['Intervalos', 'EMOM', 'AMRAP', 'For Time', 'Cuenta atrás', 'Cronómetro']) {
+    for (const pill of ['Intervalos', 'EMOM', 'For Time', 'Cuenta atrás', 'Cronómetro']) {
       await openRunner(page, pill);
       await expectFitsScreen(page, `${pill} listo`);
       await page.getByRole('button', { name: 'Empezar' }).click();

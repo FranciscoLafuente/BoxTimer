@@ -1,6 +1,5 @@
 import { secondsToMs } from './time';
 import type {
-  AmrapConfig,
   CountdownConfig,
   CustomConfig,
   EmomConfig,
@@ -106,13 +105,6 @@ function compileEmom(config: EmomConfig): Plan {
   return buildPlan(phases);
 }
 
-function compileAmrap(config: AmrapConfig): Plan {
-  const phases: Phase[] = [];
-  pushIfPositive(phases, 'prepare', config.prepareSec);
-  phases.push(countdownPhase('timer', config.durationSec));
-  return buildPlan(phases);
-}
-
 function compileForTime(config: ForTimeConfig): Plan {
   const phases: Phase[] = [];
   pushIfPositive(phases, 'prepare', config.prepareSec);
@@ -143,7 +135,6 @@ const COMPILERS: Compilers = {
   intervals: compileIntervals,
   custom: compileCustom,
   emom: compileEmom,
-  amrap: compileAmrap,
   fortime: compileForTime,
   countdown: compileCountdown,
   stopwatch: compileStopwatch,

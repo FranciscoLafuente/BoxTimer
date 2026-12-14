@@ -102,6 +102,13 @@ describe('WakeLockController', () => {
     expect(controller.status).toBe('active');
   });
 
+  it('pedirlo varias veces con el bloqueo activo no crea otro', async () => {
+    const { controller, sentinels } = setup();
+    await controller.start();
+    await controller.start();
+    expect(sentinels).toHaveLength(1);
+  });
+
   it('stop libera el bloqueo y deja de escuchar la visibilidad', async () => {
     const { controller, sentinels, visibility } = setup();
     await controller.start();

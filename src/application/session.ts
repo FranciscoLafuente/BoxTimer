@@ -145,7 +145,7 @@ export class TimerSession {
     this.publish(stateAt(this.plan, this.baseElapsedMs));
   }
 
-  /** Registra una vuelta (For Time) o una ronda completada (AMRAP). */
+  /** Registra una vuelta (For Time y cronómetro). */
   addMark(): void {
     if (this.status !== 'running') {
       return;

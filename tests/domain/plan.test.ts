@@ -65,13 +65,6 @@ describe('compilePlan - otros tipos', () => {
     expect(plan.phases[4]?.round).toBe(4);
   });
 
-  it('amrap: cuenta atrás única', () => {
-    const plan = compilePlan({ kind: 'amrap', prepareSec: 0, durationSec: 720 });
-    expect(plan.phases).toHaveLength(1);
-    expect(plan.phases[0]).toMatchObject({ kind: 'timer', direction: 'down' });
-    expect(plan.totalMs).toBe(720_000);
-  });
-
   it('fortime con límite cuenta hacia arriba con duración', () => {
     const plan = compilePlan({ kind: 'fortime', prepareSec: 5, capSec: 600 });
     expect(plan.phases[1]).toMatchObject({ direction: 'up', durationMs: 600_000 });

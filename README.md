@@ -11,16 +11,17 @@ alojamiento y mantenimiento es 0 €.
 | ---------------- | --------------------------------------------------------------------------------------------------- |
 | **Intervalos**   | Preparación, trabajo, descanso, rondas, series, descanso entre series y enfriamiento (Tabata, HIIT) |
 | **EMOM**         | Cada minuto (o el intervalo que quieras) en el minuto                                               |
-| **AMRAP**        | Máximas rondas posibles en un tiempo, con contador de rondas                                        |
 | **For Time**     | Cronómetro con límite opcional y registro de vueltas                                                |
 | **Cuenta atrás** | Descansos y tiempos simples                                                                         |
 | **Cronómetro**   | Cuenta hacia arriba sin límite, con registro de vueltas; sin parámetros                             |
 
 - Pantalla de inicio con una pastilla de color por tipo; el **Cronómetro** arranca directamente, sin configurar nada.
-- Guardar temporizadores propios y **compartirlos por enlace** con los compañeros (la configuración
+- Tiempos que se eligen **deslizando ruedas** de minutos y segundos, sin teclado.
+- Aviso al abrir la app cuando hay una versión nueva (Instalar / Cancelar).
+- Guardar temporizadores propios y ordenarlos con las flechas y **compartirlos por enlace** con los compañeros (la configuración
   viaja en el fragmento `#` de la URL: nunca se envía a ningún servidor y se pide confirmación al abrirla).
 - Pitidos de cuenta atrás y avisos de cambio de fase con el **sonido que elijas en Ajustes** (bocina, bocina de barco, campana de boxeo, cerdo o grito; [ver docs/SONIDOS.md](docs/SONIDOS.md)), más **voz** y **vibración** (esta última no existe en iPhone).
-- **Pantalla siempre encendida** durante el entrenamiento (Screen Wake Lock) con aviso si el dispositivo no puede.
+- **Pantalla siempre encendida** mientras la app está en primer plano (Screen Wake Lock) con aviso si el dispositivo no puede.
 - Tema automático/oscuro/claro, botones grandes, vertical y horizontal.
 - Español por defecto; inglés incluido; [añadir otro idioma](docs/ARQUITECTURA.md#añadir-un-idioma) lleva minutos.
 

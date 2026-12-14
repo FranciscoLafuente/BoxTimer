@@ -67,7 +67,6 @@ export const FIELD_RULES: FieldRules = {
   },
   custom: { prepareSec: PREPARE },
   emom: { prepareSec: PREPARE, intervalSec: range(10, 3599), rounds: range(1, 120) },
-  amrap: { prepareSec: PREPARE, durationSec: range(1, 5999) },
   fortime: { prepareSec: PREPARE, capSec: LONG_SECONDS },
   countdown: { durationSec: range(1, 5999) },
   stopwatch: {},
@@ -166,10 +165,26 @@ function parseBlocks(input: unknown, issues: ValidationIssue[]): IntervalBlock[]
   });
 }
 
-export function parseTimerConfig(input: unknown): Result<TimerConfig> {
-  if (!isRecord(input)) {
+/**
+ * El tipo AMRAP se eliminó por ser idéntico a For Time con límite: los temporizadores guardados
+ * o compartidos con ese tipo se leen como For Time con el mismo tiempo como límite.
+ */
+function migrateLegacy(input: Record<string, unknown>): Record<string, unknown> {
+  if (ownValue(input, 'kind') !== 'amrap') {
+    return input;
+  }
+  return {
+    kind: 'fortime',
+    prepareSec: ownValue(input, 'prepareSec'),
+    capSec: ownValue(input, 'durationSec'),
+  };
+}
+
+export function parseTimerConfig(raw: unknown): Result<TimerConfig> {
+  if (!isRecord(raw)) {
     return fail({ field: 'config', code: 'invalidShape' });
   }
+  const input = migrateLegacy(raw);
   const kind = ownValue(input, 'kind');
   if (!isTimerKind(kind)) {
     return fail({ field: 'kind', code: 'invalidKind' });

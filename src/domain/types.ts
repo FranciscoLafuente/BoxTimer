@@ -4,14 +4,12 @@
  * compilado trabaja en milisegundos.
  */
 
-export type TimerKind =
-  'intervals' | 'custom' | 'emom' | 'amrap' | 'fortime' | 'countdown' | 'stopwatch';
+export type TimerKind = 'intervals' | 'custom' | 'emom' | 'fortime' | 'countdown' | 'stopwatch';
 
 export const TIMER_KINDS: readonly TimerKind[] = [
   'intervals',
   'custom',
   'emom',
-  'amrap',
   'fortime',
   'countdown',
   'stopwatch',
@@ -52,12 +50,6 @@ export interface EmomConfig {
   readonly rounds: number;
 }
 
-export interface AmrapConfig {
-  readonly kind: 'amrap';
-  readonly prepareSec: number;
-  readonly durationSec: number;
-}
-
 export interface ForTimeConfig {
   readonly kind: 'fortime';
   readonly prepareSec: number;
@@ -76,13 +68,7 @@ export interface StopwatchConfig {
 }
 
 export type TimerConfig =
-  | IntervalsConfig
-  | CustomConfig
-  | EmomConfig
-  | AmrapConfig
-  | ForTimeConfig
-  | CountdownConfig
-  | StopwatchConfig;
+  IntervalsConfig | CustomConfig | EmomConfig | ForTimeConfig | CountdownConfig | StopwatchConfig;
 
 export type ConfigOf<K extends TimerKind> = Extract<TimerConfig, { kind: K }>;
 

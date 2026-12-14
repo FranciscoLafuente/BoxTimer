@@ -18,9 +18,10 @@ export interface VisibilitySource {
 type StatusListener = (status: WakeLockStatus) => void;
 
 /**
- * Mantiene la pantalla encendida con la Screen Wake Lock API.
+ * Mantiene la pantalla encendida con la Screen Wake Lock API: la app la pide al abrirse y la
+ * conserva mientras esté en primer plano (no solo durante un entrenamiento).
  * El navegador libera el bloqueo al ocultarse la página, así que se vuelve a pedir
- * al volver a primer plano mientras el entrenamiento siga activo.
+ * al volver a primer plano.
  * Requiere iOS/iPadOS 16.4+ (también en la PWA instalada) o Android con Chrome.
  */
 export class WakeLockController implements ScreenAwake {
@@ -73,6 +74,9 @@ export class WakeLockController implements ScreenAwake {
   }
 
   private async acquire(): Promise<void> {
+    if (this.sentinel !== null) {
+      return;
+    }
     if (this.api === undefined) {
       this.setStatus('unsupported');
       return;

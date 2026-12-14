@@ -1,4 +1,6 @@
-import { splitMinutesSeconds, SECONDS_PER_MINUTE } from '../../domain/time';
+import { formatSeconds } from '../../domain/time';
+import type { Translate } from '../../i18n';
+import { openTimePicker } from './time-picker';
 import { h, setText } from '../dom';
 
 export interface Field {
@@ -9,7 +11,7 @@ export interface Field {
 interface FieldChrome {
   readonly wrapper: HTMLElement;
   readonly control: HTMLElement;
-  readonly inputs: () => readonly HTMLInputElement[];
+  readonly inputs: () => readonly HTMLElement[];
   readonly setError: (message: string | null) => void;
 }
 
@@ -27,7 +29,9 @@ function fieldChrome(id: string, label: string, control: HTMLElement): FieldChro
     control,
     error,
   );
-  const inputs = (): readonly HTMLInputElement[] => [...wrapper.querySelectorAll('input')];
+  const inputs = (): readonly HTMLElement[] => [
+    ...wrapper.querySelectorAll<HTMLElement>('input, button'),
+  ];
   return {
     wrapper,
     control,
@@ -87,43 +91,51 @@ export function textField(options: {
   return { element: chrome.wrapper, setError: chrome.setError };
 }
 
-/** Duración en minutos y segundos; informa del total en segundos. */
+/**
+ * Duración en minutos y segundos. Un toque abre una ventana con ruedas para elegir el tiempo
+ * deslizando arriba o abajo; informa del total en segundos.
+ */
 export function durationField(options: {
   id: string;
   label: string;
   seconds: number;
-  minutesLabel: string;
-  secondsLabel: string;
+  minSeconds: number;
+  maxSeconds: number;
+  translate: Translate;
   onChange(seconds: number): void;
 }): Field {
-  const initial = splitMinutesSeconds(options.seconds);
-  const minutes = numberInput(
-    `${options.id}-min`,
-    `${options.label} (${options.minutesLabel})`,
-    initial.minutes,
-    0,
-  );
-  const seconds = numberInput(
-    `${options.id}-sec`,
-    `${options.label} (${options.secondsLabel})`,
-    initial.seconds,
-    0,
-  );
-  const emit = (): void => {
-    const total = Number(minutes.value) * SECONDS_PER_MINUTE + Number(seconds.value);
-    options.onChange(minutes.value === '' || seconds.value === '' ? Number.NaN : total);
+  let current = options.seconds;
+  const button = h('button', {
+    class: 'button duration__button',
+    attrs: { id: options.id, type: 'button', 'aria-haspopup': 'dialog' },
+    on: {
+      click: () => {
+        openTimePicker({
+          title: options.label,
+          seconds: current,
+          minSeconds: options.minSeconds,
+          maxSeconds: options.maxSeconds,
+          translate: options.translate,
+          host: document.body,
+          onSelect: (seconds) => {
+            current = seconds;
+            show();
+            options.onChange(seconds);
+          },
+          onClose: () => {
+            button.focus();
+          },
+        });
+      },
+    },
+  });
+  const show = (): void => {
+    const text = formatSeconds(current);
+    setText(button, text);
+    button.setAttribute('aria-label', `${options.label}: ${text}`);
   };
-  minutes.addEventListener('input', emit);
-  seconds.addEventListener('input', emit);
-  const control = h(
-    'div',
-    { class: 'duration' },
-    minutes,
-    h('span', { class: 'duration__unit' }, options.minutesLabel),
-    seconds,
-    h('span', { class: 'duration__unit' }, options.secondsLabel),
-  );
-  const chrome = fieldChrome(options.id, options.label, control);
+  show();
+  const chrome = fieldChrome(options.id, options.label, button);
   return { element: chrome.wrapper, setError: chrome.setError };
 }
 

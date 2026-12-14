@@ -61,6 +61,7 @@ class RunnerView {
     );
     this.listenForVisibility();
     this.render(this.session.snapshot);
+    this.renderScreen(ctx.screenAwake.status);
   }
 
   dispose(): void {
@@ -68,7 +69,6 @@ class RunnerView {
       cleanup();
     });
     this.session.dispose();
-    void this.ctx.screenAwake.stop();
   }
 
   private listenForVisibility(): void {
@@ -124,9 +124,6 @@ class RunnerView {
     setText(this.sub, this.subText(snapshot));
     this.renderMarks(snapshot);
     this.renderControls(snapshot);
-    if (status === 'finished') {
-      void this.ctx.screenAwake.stop();
-    }
   }
 
   private phaseText({ status, state }: SessionSnapshot): string {
@@ -161,18 +158,13 @@ class RunnerView {
     return this.t('run.remaining', { time: formatClock(state.totalRemainingMs, 'ceil') });
   }
 
-  /** For Time y cronómetro registran vueltas; AMRAP cuenta rondas. */
+  /** For Time y cronómetro registran vueltas. */
   private usesLaps(): boolean {
     return this.kind === 'fortime' || this.kind === 'stopwatch';
   }
 
   private renderMarks({ marks, status }: SessionSnapshot): void {
-    if (this.kind === 'amrap') {
-      replaceChildren(
-        this.marks,
-        h('p', { class: 'runner__rounds' }, this.t('run.rounds', { count: marks.length })),
-      );
-    } else if (this.usesLaps()) {
+    if (this.usesLaps()) {
       const entries = lapEntries(
         marks,
         mainBlockStart(this.plan),
@@ -229,7 +221,10 @@ class RunnerView {
 
   private begin(): void {
     this.ctx.unlockFeedback();
-    void this.ctx.screenAwake.start();
+    // El bloqueo ya se pidió al abrir la app; aquí se reintenta (dentro del gesto) y se avisa si falla.
+    void this.ctx.screenAwake.start().then(() => {
+      this.renderScreen(this.ctx.screenAwake.status);
+    });
     this.session.start();
   }
 
@@ -251,10 +246,10 @@ class RunnerView {
   }
 
   private buildMarkButton(): HTMLButtonElement | null {
-    if (this.kind !== 'amrap' && !this.usesLaps()) {
+    if (!this.usesLaps()) {
       return null;
     }
-    const label = this.t(this.kind === 'amrap' ? 'run.markRound' : 'run.markLap');
+    const label = this.t('run.markLap');
     const button = iconButton('plus', label, 'button--accent runner__mark', () => {
       this.session.addMark();
     });

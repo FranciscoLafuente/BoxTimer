@@ -1,6 +1,7 @@
 import './ui/styles.css';
 import { registerSW } from 'virtual:pwa-register';
 import { TimerLibrary } from './application/library';
+import type { ScreenAwake } from './application/ports';
 import { TimerSession } from './application/session';
 import { SettingsStore } from './application/settings';
 import { buildShareUrl } from './application/share';
@@ -17,7 +18,8 @@ import { intervalScheduler, randomId, systemClock } from './infrastructure/syste
 import { createBrowserWakeLock } from './infrastructure/wake-lock';
 import { applyAppearance, resolveLocale } from './ui/appearance';
 import type { AppContext, UpdateChannel } from './ui/context';
-import { routeHash } from './ui/routes';
+import { mountUpdatePrompt } from './ui/components/update-dialog';
+import { parseRoute, routeHash } from './ui/routes';
 import { Router } from './ui/router';
 
 function createUpdateChannel(): UpdateChannel {
@@ -121,6 +123,35 @@ async function bootstrap(outlet: HTMLElement): Promise<void> {
     window.location.hash = routeHash.home;
   }
   router.start();
+  startAppBehaviors(ctx);
+}
+
+/** Comportamientos de toda la app, al margen de la pantalla actual. */
+function startAppBehaviors(ctx: AppContext): void {
+  keepScreenAwake(ctx.screenAwake);
+  mountUpdatePrompt({
+    updates: ctx.updates,
+    translate: () => ctx.i18n.t,
+    canInterrupt: () => parseRoute(window.location.hash).name !== 'run',
+    host: document.body,
+  });
+}
+
+/**
+ * La pantalla no se bloquea mientras la app esté en primer plano. Algunos navegadores (iOS)
+ * solo conceden el bloqueo tras un gesto del usuario: si falla al abrir, se reintenta al primer toque.
+ */
+function keepScreenAwake(screenAwake: ScreenAwake): void {
+  void screenAwake.start();
+  document.addEventListener(
+    'pointerdown',
+    () => {
+      if (screenAwake.status !== 'active') {
+        void screenAwake.start();
+      }
+    },
+    { once: true },
+  );
 }
 
 const outlet = document.getElementById('app');
